@@ -172,7 +172,10 @@ func _ready():
 
 func _on_new_message(_node: Node) -> void:
 	if scroll_to_bottom_on_new_message:
-		scroll_bottom()
+		# There's a lot of size calculation happening here so wait a frame
+		var process_frame := get_tree().process_frame
+		if not process_frame.is_connected(scroll_bottom):
+			process_frame.connect(scroll_bottom, CONNECT_ONE_SHOT)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED:
