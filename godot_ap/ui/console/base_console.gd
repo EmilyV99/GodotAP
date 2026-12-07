@@ -172,6 +172,10 @@ func _ready():
 
 func _on_new_message(_node: Node) -> void:
 	if scroll_to_bottom_on_new_message:
+		# Check if at max scroll before size changes
+		var bar := scroll_cont.get_v_scroll_bar()
+		if bar.value < bar.max_value - scroll_cont.size.y:
+			return
 		# There's a lot of size calculation happening here so wait a frame
 		var process_frame := get_tree().process_frame
 		if not process_frame.is_connected(scroll_bottom):
