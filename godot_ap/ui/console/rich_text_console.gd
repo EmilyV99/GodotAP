@@ -62,11 +62,15 @@ func printjson_command(json: Dictionary) -> String:
 	if not console_label.finished.is_connected(_on_new_message):
 		console_label.finished.connect(_on_new_message.bind(console_label), CONNECT_ONE_SHOT)
 	if pre_space and output_data:
-		console_label.add_line_before_last()
+		add_header_spacing()
+		console_label = ConsoleRichTextLabel.make()
+		add(console_label)
+		if not console_label.finished.is_connected(_on_new_message):
+			console_label.finished.connect(_on_new_message.bind(console_label), CONNECT_ONE_SHOT)
 	if output_data:
 		s += console_label.printjson_out(json["data"])
 	if post_space and output_data:
-		console_label.add_line()
+		add_header_spacing()
 	limit_parts.call_deferred()
 	return s
 

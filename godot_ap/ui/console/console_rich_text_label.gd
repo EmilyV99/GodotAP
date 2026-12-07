@@ -162,7 +162,6 @@ func _do_render(is_refresh: bool = false) -> void:
 				while pop_fns.size():
 					pop_fns.pop_back().call()
 			pop() # End paragraph
-			add_text("\n")
 			line.needs_render = false
 
 ## Do a full re-render
