@@ -103,10 +103,14 @@ func _on_line_removal_requested(line_to_remove: Line) -> void:
 		else:
 			queue_free()
 
-## Remove oldest line
-func remove_oldest_line() -> void:
-	if lines.size():
-		(lines.front() as Line).delete()
+## Remove number of oldest lines
+func remove_oldest_line(num: int = 1) -> void:
+	if lines.size() and num > 0:
+		var lines_to_delete: Array[Line] = lines.duplicate()
+		if num < lines.size():
+			lines_to_delete.resize(min(num, lines.size()))
+		for line in lines_to_delete:
+			line.delete()
 
 ## Removes all paragraphs from index and after
 func remove_paragraph_and_all_after(paragraph: int = 1) -> void:

@@ -1,5 +1,11 @@
 @tool extends BaseConsole
 
+## Number of lines to delete at a time
+@export var old_line_delete_chunk_size:int = 100:
+	set(val):
+		if old_line_delete_chunk_size == val: return
+		old_line_delete_chunk_size = max(1, val)
+
 func printjson_command(json: Dictionary) -> String:
 	var s := ""
 	var output_data := false
@@ -107,8 +113,8 @@ func limit_parts() -> void:
 				return
 			if node is ConsoleRichTextLabel:
 				while num_to_queue_free > 0 and node.lines.size():
-					node.remove_oldest_line()
-					num_to_queue_free -= 1
+					node.remove_oldest_line(old_line_delete_chunk_size)
+					num_to_queue_free -= old_line_delete_chunk_size
 			else:
 				node.queue_free()
 				num_to_queue_free -= 1
