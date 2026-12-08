@@ -8,10 +8,17 @@ static var _scene: PackedScene = null:
 			_scene = load((ConsoleRichTextLabel as GDScript).resource_path.replace(".gd", ".tscn"))
 		return _scene
 
+## Make labels selectable. This is disabled on mobile by default.
+static var MAKE_SELECTABLE: bool = not (OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios"))
+
 func _ready() -> void:
 	text = ""
-	selection_enabled = true
-	focus_mode = FOCUS_CLICK # Enabling selection sets focus mode to all, so immediately change it back
+	if MAKE_SELECTABLE:
+		selection_enabled = true
+		focus_mode = FOCUS_CLICK # Enabling selection sets focus mode to all, so immediately change it back
+	else:
+		selection_enabled = false
+		focus_mode = FOCUS_NONE
 	bbcode_enabled = false # Do not enable this for externally-sourced text
 
 func _notification(what: int) -> void:
