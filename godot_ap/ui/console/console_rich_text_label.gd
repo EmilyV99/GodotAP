@@ -117,7 +117,7 @@ func remove_paragraph_and_all_after(paragraph: int = 1) -> void:
 			removed = true
 			remove_paragraph(paragraph, true)
 		if removed:
-			reset_size()
+			queue_reset_size()
 
 ## Remove paragraphs and return number that is removed
 func remove_paragraph_until(paragraph: int, until: int) -> int:
@@ -127,11 +127,11 @@ func remove_paragraph_until(paragraph: int, until: int) -> int:
 		for i: int in range(paragraph, until):
 			remove_paragraph(paragraph, true)
 			num_removed += 1
-		reset_size()
+		queue_reset_size()
 	return num_removed
 
-## Has queue_render
 var _render_is_queued := false
+## Queue a render, only doing it once idle
 func queue_render() -> void:
 	if not _render_is_queued:
 		_render_is_queued = true
@@ -167,6 +167,18 @@ func _do_render(is_refresh: bool = false) -> void:
 ## Do a full re-render
 func refresh() -> void:
 	_do_render(true)
+
+var _reset_size_is_queued := false
+## Queue a render, only doing it once idle
+func queue_reset_size() -> void:
+	if not _reset_size_is_queued:
+		_reset_size_is_queued = true
+		_do_reset_size.call_deferred()
+
+## Reset the size and unqueue
+func _do_reset_size() -> void:
+	_reset_size_is_queued = false
+	reset_size()
 
 func printjson_out(elems: Array) -> String:
 	var s := ""
