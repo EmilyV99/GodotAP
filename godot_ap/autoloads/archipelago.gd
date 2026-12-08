@@ -167,9 +167,9 @@ class ComplexColor:
 	func calculate(node: Control) -> Color:
 		if rich:
 			return AP.get_rich_color(node, rich)
-		if special:
+		if special is SpecialColor:
 			return AP.get_special_color(node, special)
-		return AP.color_from_name(node, plain)
+		return AP.color_from_name(node, plain if plain is String else "nil")
 		
 		
 	## A default value.
