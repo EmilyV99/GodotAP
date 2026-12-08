@@ -80,6 +80,14 @@ func add(part: Control) -> Control:
 	if not part: return
 	if part is ConsoleRichTextLabel:
 		_current_console_rich_text_label = part
+		# Return to console when trying to change focus
+		var path: NodePath = part.get_path_to(self)
+		part.focus_neighbor_bottom = path
+		part.focus_neighbor_left = path
+		part.focus_neighbor_right = path
+		part.focus_neighbor_top = path
+		part.focus_next = path
+		part.focus_previous = path
 	else:
 		_current_console_rich_text_label = null
 	return part
