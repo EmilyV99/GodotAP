@@ -6,77 +6,104 @@
 		if old_line_delete_chunk_size == val: return
 		old_line_delete_chunk_size = max(1, val)
 
+class RichTextConsoleWriter extends ConsoleWriter:
+	var target_rich_text_label: ConsoleRichTextLabel:
+		get:
+			if target is ConsoleRichTextLabel and is_instance_valid(target):
+				return target
+			return null
+	var _current_text_part: String
+	var _current_console_rich_text_label: ConsoleRichTextLabel
+
+	## Make a new ConsoleWriter attached to a console and a target. See `BaseConsole.make_console_writer`.
+	static func make(_console: BaseConsole, _target: Control = null) -> RichTextConsoleWriter:
+		var part := RichTextConsoleWriter.new()
+		part.console = _console
+		part.target = _target if _target else _console
+		part.target_rich_text_label = _target if _target is ConsoleRichTextLabel else null
+		return part
+
+	func _add_to_target(node: Control) -> Control:
+		if node is ConsoleRichTextLabel:
+			_current_console_rich_text_label = node
+		else:
+			_current_console_rich_text_label = null
+		return super(node)
+
+	## Print nothing into the console, clearing context of previously added parts.
+	func add_nil() -> ConsoleWriter:
+		last_added = null
+		return self
+	
+	## Print text into the console.
+	func add_text(text: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleWriter:
+		_current_text_part = text
+		if target_rich_text_label:
+			target_rich_text_label.add_part(text, ttip, col)
+			return self
+		return super(text, ttip, col)
+
+	## Add text onto the last label if applicable, otherwise add new label
+	func append_text(text: String) -> ConsoleWriter:
+		var old := _current_text_part
+		add_text(text)
+		_current_text_part = old + _current_text_part
+		return self
+		
+	## Print location into the console
+	func add_location(id: int, data: DataCache) -> ConsoleWriter:
+		if target_rich_text_label:
+			_current_text_part = target_rich_text_label.add(ConsoleRichTextLabel.make_location(id, data)).text
+		return super(id, data)
+	## Print item into the console
+	func add_item(id: int, flags: int, data: DataCache) -> ConsoleWriter:
+		if target_rich_text_label:
+			_current_text_part = target_rich_text_label.add(ConsoleRichTextLabel.make_item(id, flags, data)).text
+		return super(id, flags, data)
+	## Print network item into the console
+	func add_item_from_network_item(item: NetworkItem) -> ConsoleWriter:
+		if item:
+			return add_item(item.id, item.flags, Archipelago.conn.get_gamedata_for_player(item.dest_player_id))
+		return add_nil()
+	## Print player into the console
+	func add_player(id: int) -> ConsoleWriter:
+		if target_rich_text_label:
+			_current_text_part = target_rich_text_label.add_player(id).text
+			return self
+		return super(id)
+	## Print player into the console
+	func add_player_from_network_player(player: NetworkPlayer) -> ConsoleWriter:
+		if player:
+			return add_player(player.slot)
+		return add_nil()
+
+	## Add rich text label as a container into the console. Returns new ConsoleWriter with rich text label as the new target.
+	func add_text_container() -> ConsoleWriter:
+		if _current_console_rich_text_label and is_instance_valid(_current_console_rich_text_label):
+			_current_console_rich_text_label.add_line()
+			return make(console, _current_console_rich_text_label)
+		return add_container(ConsoleRichTextLabel.make())
+
+	func _get_last_label_text() -> String:
+		return _current_text_part
+	
+	func printjson_out(elems: Array) -> String:
+		if target_rich_text_label:
+			return target_rich_text_label.printjson_out(elems)
+		var writer := add_text_container() as RichTextConsoleWriter
+		return writer.printjson_out(elems)
+	
+	func _finalize() -> void:
+		if target_rich_text_label:
+			if not target_rich_text_label.finished.is_connected(console._on_new_message):
+				target_rich_text_label.finished.connect(console._on_new_message.bind(target_rich_text_label), CONNECT_ONE_SHOT)
+
+## Create a console writer for a container, or the console itself if null.
+func make_console_writer(target: Control = null) -> ConsoleWriter:
+	return RichTextConsoleWriter.make(self, target)
+
 func printjson_command(json: Dictionary) -> String:
-	var s := ""
-	var output_data := false
-	var pre_space := false
-	var post_space := false
-	var console_label: ConsoleRichTextLabel = _current_console_rich_text_label
-	if not console_label or not is_instance_valid(console_label):
-		console_label = ConsoleRichTextLabel.make()
-		add(console_label)
-	else:
-		console_label.add_line()
-	match json.get("type"):
-		"Chat":
-			var msg = json.get("message","")
-			var name_part: ConsoleRichTextLabel.Part = console_label.add_player(json["slot"])
-			name_part.text += ": "
-			if not msg.is_empty():
-				console_label.add_part(msg)
-				s += name_part.text + msg
-		"CommandResult", "AdminCommandResult", "Goal", "Release", "Collect", "Tutorial":
-			pre_space = true
-			post_space = true
-			output_data = true
-		"Countdown":
-			if int(json["countdown"]) == 0:
-				post_space = true
-			output_data = true
-		"ItemSend", "ItemCheat":
-			if not Archipelago.AP_HIDE_NONLOCAL_ITEMSENDS:
-				output_data = true
-			elif int(json["receiving"]) == Archipelago.conn.player_id:
-				output_data = true
-			else:
-				var ni := NetworkItem.from(json["item"], true)
-				if ni.src_player_id == Archipelago.conn.player_id:
-					output_data = true
-		"Hint":
-			if int(json["receiving"]) == Archipelago.conn.player_id:
-				output_data = true
-			else:
-				var ni := NetworkItem.from(json["item"], true)
-				if ni.src_player_id == Archipelago.conn.player_id:
-					output_data = true
-		"Join", "Part":
-			var data: Array = json["data"]
-			var elem: Dictionary = data.pop_front()
-			var plyr: NetworkPlayer = Archipelago.conn.get_player(json["slot"])
-			var spl := (elem["text"] as String).split(plyr.get_name(), true, 1)
-			if spl.size() == 2:
-				elem["text"] = spl[0]
-				s += console_label.printjson_out([elem])
-				var plyr_part := console_label.add_player(plyr.slot)
-				s += plyr_part.text
-				elem["text"] = spl[1]
-				s += console_label.printjson_out([elem])
-				s += console_label.printjson_out(data)
-			else: output_data = true
-		_:
-			output_data = true
-	if not console_label.finished.is_connected(_on_new_message):
-		console_label.finished.connect(_on_new_message.bind(console_label), CONNECT_ONE_SHOT)
-	if pre_space and output_data:
-		add_header_spacing()
-		console_label = ConsoleRichTextLabel.make()
-		add(console_label)
-		if not console_label.finished.is_connected(_on_new_message):
-			console_label.finished.connect(_on_new_message.bind(console_label), CONNECT_ONE_SHOT)
-	if output_data:
-		s += console_label.printjson_out(json["data"])
-	if post_space and output_data:
-		add_header_spacing()
+	var s := super(json)
 	limit_parts.call_deferred()
 	return s
 
@@ -97,6 +124,11 @@ func add(part: Control) -> Control:
 	else:
 		_current_console_rich_text_label = null
 	return part
+
+func printjson_out(elems: Array, target_writer: ConsoleWriter) -> String:
+	if target_writer is RichTextConsoleWriter:
+		return target_writer.printjson_out(elems)
+	return super(elems, target_writer)
 
 ## Enforce the max part limit on both controls and individual lines in rich text label
 func limit_parts() -> void:
