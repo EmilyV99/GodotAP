@@ -188,9 +188,17 @@ func _render_table(_is_refresh: bool = false) -> void:
 	# Tables get rendered in their entirety
 	text = ""
 	push_table(columns)
+	var col:int = 0
 	for line in lines:
 		push_cell()
 		_render_line(line)
+		# Make this look better when copying and pasting
+		if col == columns - 1:
+			col = 0
+			add_text("\n")
+		else:
+			col += 1
+			add_text("\t")
 		pop() # End cell
 	pop() # End table
 
