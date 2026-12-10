@@ -181,6 +181,7 @@ func _render_lines(is_refresh: bool = false) -> void:
 			line.set_paragraph(0 if line == lines.front() else get_paragraph_count())
 			push_paragraph(HORIZONTAL_ALIGNMENT_LEFT)
 			_render_line(line)
+			add_text("\n") # Make this look better when copying and pasting
 			pop() # End paragraph
 
 func _render_table(_is_refresh: bool = false) -> void:
