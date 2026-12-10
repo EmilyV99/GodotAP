@@ -133,6 +133,7 @@ class RichTextConsoleWriter extends ConsoleWriter:
 	
 	func _finalize() -> void:
 		if target_rich_text_label:
+			target_rich_text_label.trim_lines()
 			if not target_rich_text_label.finished.is_connected(console._on_new_message):
 				target_rich_text_label.finished.connect(console._on_new_message.bind(target_rich_text_label), CONNECT_ONE_SHOT)
 

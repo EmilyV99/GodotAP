@@ -87,6 +87,18 @@ func add_line_before_last() -> Line:
 	lines.insert(lines.size() - 1, line)
 	return line
 
+## Delete empty lines from the end
+func trim_lines() -> void:
+	var lines_to_delete: Array[Line] = []
+	for i: int in range(lines.size() -1, -1, -1):
+		if lines[i].parts.is_empty():
+			lines_to_delete.append(lines[i])
+		else:
+			break
+
+	for line in lines_to_delete:
+		line.delete()
+
 ## Get the last line, creating it automatically if it doesn't exist
 func get_or_make_last_line() -> Line:
 	if not lines.size():
