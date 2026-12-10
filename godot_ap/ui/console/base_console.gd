@@ -146,6 +146,43 @@ class ConsoleWriter:
 			container.add_child(ConsoleLabel.make_text(line, ""))
 		return add(root)
 
+	## Print json into the console.
+	func add_json(json: Variant, indent: int, dictionary_key: Variant = null) -> ConsoleWriter:
+		var prepend_str: String = "\"%s\": " % dictionary_key if dictionary_key != null else ""
+		if json is Array:
+			if json.size():
+				var folder_writer := add_foldable_container(prepend_str + "[")
+				var vbox := VBoxContainer.new()
+				vbox.theme_type_variation = "Console_VBox"
+				var vbox_writer := folder_writer.add_indented_container(indent).add_container(vbox)
+				for v: Variant in json:
+					vbox_writer.add_json(v, indent)
+				var folder := folder_writer.target as ConsoleFoldableContainer
+				folder.add_tail("]", true)
+				folder.show_text = " (Expand)"
+				folder.hide_text = " (Collapse)"
+				folder.fold(false)
+			else:
+				add_text(prepend_str + "[]")
+		elif json is Dictionary:
+			if json.size():
+				var folder_writer := add_foldable_container(prepend_str + "{")
+				var vbox := VBoxContainer.new()
+				vbox.theme_type_variation = "Console_VBox"
+				var vbox_writer := folder_writer.add_indented_container(indent).add_container(vbox)
+				for k: String in json.keys():
+					vbox_writer.add_json(json[k], indent, k)
+				var folder := folder_writer.target as ConsoleFoldableContainer
+				folder.add_tail("}", true)
+				folder.show_text = " (Expand)"
+				folder.hide_text = " (Collapse)"
+				folder.fold(false)
+			else:
+				add_text(prepend_str + "{}")
+		else:
+			add_text(prepend_str + str(json))
+		return self
+
 	## Add foldable container into the console. Returns new ConsoleWriter with container as the new target.
 	func add_foldable_container(text: String, ttip := "", color := AP.ComplexColor.NIL) -> ConsoleWriter:
 		return add_container(ConsoleFoldableContainer.make(text, ttip, color))

@@ -1455,7 +1455,7 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 							ComplexColor.as_special(SpecialColor.UI_MESSAGE)
 							)
 					folder_writer.target.fold(false)
-					folder_writer.add_indented_block(JSON.stringify(Archipelago.conn.slot_data, "\t"), 25)
+					folder_writer.add_json(Archipelago.conn.slot_data, 25)
 					))
 		
 		cmd_manager.setup_debug_commands()
