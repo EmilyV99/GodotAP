@@ -75,7 +75,7 @@ func make_status() -> ConsoleLabel:
 static func make_hint_status(targ_status: Status) -> ConsoleLabel:
 	var txt = NetworkHint.status_names.get(targ_status, "Unknown")
 	var color: AP.RichColor = NetworkHint.status_colors.get(targ_status, AP.RichColor.RED)
-	return BaseConsole.make_text(txt, "", AP.ComplexColor.as_rich(color))
+	return ConsoleLabel.make_text(txt, "", AP.ComplexColor.as_rich(color))
 
 
 ## Update label [param part] to display a different [enum Status].
