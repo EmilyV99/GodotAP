@@ -29,7 +29,7 @@ class ConsoleWriter:
 	var target: Control
 	## The last control added.
 	var last_added: Control
-	## The last added control casted into a label.
+	## The last added control casted into a label. This may return null on extended classes.
 	var last_label: ConsoleLabel:
 		get:
 			if last_added is ConsoleLabel:
@@ -103,6 +103,7 @@ class ConsoleWriter:
 
 	static func _make_spacing(space: Vector2) -> Control:
 		var part = Control.new()
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		part.custom_minimum_size = space
 		return part
 
@@ -111,6 +112,12 @@ class ConsoleWriter:
 		if vspace < 0:
 			vspace = console.get_line_height() * abs(vspace)
 		return add(_make_spacing(Vector2(0,vspace)))
+
+	## Add an empty control
+	func add_blank() -> ConsoleWriter:
+		var part := Control.new()
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return add(part)
 
 	## Add indented container into the console.
 	func add_indented_container(indent: int) -> ConsoleWriter:
@@ -152,9 +159,8 @@ class ConsoleWriter:
 		if json is Array:
 			if json.size():
 				var folder_writer := add_foldable_container(prepend_str + "[")
-				var vbox := VBoxContainer.new()
-				vbox.theme_type_variation = "Console_VBox"
-				var vbox_writer := folder_writer.add_indented_container(indent).add_container(vbox)
+				var vbox_writer := folder_writer.add_indented_container(indent).add_vbox_container()
+				(vbox_writer.target as VBoxContainer).theme_type_variation = "Console_VBox"
 				for v: Variant in json:
 					vbox_writer.add_json(v, indent)
 				var folder := folder_writer.target as ConsoleFoldableContainer
@@ -167,9 +173,8 @@ class ConsoleWriter:
 		elif json is Dictionary:
 			if json.size():
 				var folder_writer := add_foldable_container(prepend_str + "{")
-				var vbox := VBoxContainer.new()
-				vbox.theme_type_variation = "Console_VBox"
-				var vbox_writer := folder_writer.add_indented_container(indent).add_container(vbox)
+				var vbox_writer := folder_writer.add_indented_container(indent).add_vbox_container()
+				(vbox_writer.target as VBoxContainer).theme_type_variation = "Console_VBox"
 				for k: String in json.keys():
 					vbox_writer.add_json(json[k], indent, k)
 				var folder := folder_writer.target as ConsoleFoldableContainer
@@ -190,6 +195,18 @@ class ConsoleWriter:
 	## Add flowbox container into the console. Returns new ConsoleWriter with container as the new target.
 	func add_text_container() -> ConsoleWriter:
 		return add_container(ConsoleHFlow.new())
+
+	## Add grid container into the console. Returns new ConsoleWriter with container as the new target.
+	func add_grid_container(columns: int, separation: int = -1) -> ConsoleWriter:
+		var grid: GridContainer = GridContainer.new()
+		grid.columns = columns
+		if separation >= 0:
+			grid.add_theme_constant_override(&"h_separation", separation)
+		return add_container(grid)
+
+	## Add vbox container into the console. Returns new ConsoleWriter with container as the new target.
+	func add_vbox_container() -> ConsoleWriter:
+		return add_container(VBoxContainer.new())
 
 	## Do extra steps when done building a text container. Override `_finalize` to control what is done here.
 	func finalize() -> ConsoleWriter:

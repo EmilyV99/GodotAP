@@ -140,7 +140,7 @@ func output_helptext(console: BaseConsole, target: Control = null) -> void:
 					"",
 					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))
 			writer.add_header_spacing(0)
-			var vbox_writer := writer.add_indented_container(HELPTEXT_INDENT).add_container(VBoxContainer.new())
+			var vbox_writer := writer.add_indented_container(HELPTEXT_INDENT).add_vbox_container()
 			vbox_writer.add_text(ht.text,
 					"",
 					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))

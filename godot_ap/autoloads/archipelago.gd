@@ -1216,15 +1216,11 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 			var filt := msg.substr(11)
 			var data: DataCache = conn.get_gamedata_for_player()
 			
-			var grid := GridContainer.new()
-			grid.columns = 2
-			grid.add_theme_constant_override(&"h_separation", 80)
-			
 			var title := "LOCATIONS"
 			if filt: title += " (%s)" % filt
 			var folder_writer := mgr.console.writer.add_foldable_container("[ %s ]" % title, msg,
 					ComplexColor.as_special(SpecialColor.UI_MESSAGE))
-			var grid_writer := folder_writer.add_container(grid)
+			var grid_writer := folder_writer.add_grid_container(2, 80)
 			folder_writer.target.fold(false)
 			
 			grid_writer.add_text("Location Name:", ("Filter: " + filt) if filt else "")
@@ -1259,15 +1255,10 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 			var filt := msg.substr(7)
 			var data: DataCache = conn.get_gamedata_for_player()
 
-			var grid := GridContainer.new()
-			grid.columns = 2
-			grid.add_theme_constant_override(&"h_separation", 80)
-
 			var title := "ITEMS"
 			if filt: title += " (%s)" % filt
 			var folder_writer := mgr.console.writer.add_foldable_container("[ %s ]" % title, msg,
 					ComplexColor.as_special(SpecialColor.UI_MESSAGE))
-			var grid_writer := folder_writer.add_container(grid)
 			folder_writer.target.fold(false)
 
 			var item_dict := {}
@@ -1301,9 +1292,9 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 						found_second_column = true
 						break
 			
+			var grid_writer := folder_writer.add_grid_container(2 if found_second_column else 1, 80)
 			var filt_ttip := "Filter: " + filt
 			if found_any:
-				grid.columns = 2 if found_second_column else 1
 				grid_writer.add_text("Item Name:", filt_ttip if filt else "")
 				if found_second_column:
 					grid_writer.add_text("Num Collected:")
@@ -1314,13 +1305,12 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 						if flag_options:
 							for flags in flag_options.keys():
 								grid_writer.add_item(iid, flags, data)
-								var c1 := grid_writer.last_label
 								grid_writer.add_text("x%d" % flag_options[flags], "",
-												ComplexColor.as_rich(c1.rich_color))
+												AP.ComplexColor.as_special(AP.get_item_class_color(flags)))
 						else:
 							grid_writer.add_text(itm_name, "Item %d" % iid)
 							if found_second_column:
-								grid_writer.add(Control.new())
+								grid_writer.add_blank()
 			elif filt:
 				grid_writer.add_text(
 					"No%s items found!" % (" matching" if filt else ""), filt_ttip, 
