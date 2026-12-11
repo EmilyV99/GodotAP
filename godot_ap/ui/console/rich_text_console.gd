@@ -64,12 +64,14 @@ class RichTextConsoleWriter extends ConsoleWriter:
 		_prepare_print()
 		if target_rich_text_label:
 			_current_text_part = target_rich_text_label.add(ConsoleRichTextLabel.make_location(id, data)).text
+			return self
 		return super(id, data)
 	## Print item into the console
 	func add_item(id: int, flags: int, data: DataCache) -> ConsoleWriter:
 		_prepare_print()
 		if target_rich_text_label:
 			_current_text_part = target_rich_text_label.add(ConsoleRichTextLabel.make_item(id, flags, data)).text
+			return self
 		return super(id, flags, data)
 	## Print network item into the console
 	func add_item_from_network_item(item: NetworkItem) -> ConsoleWriter:
