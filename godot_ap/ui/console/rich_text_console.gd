@@ -32,6 +32,10 @@ class RichTextConsoleWriter extends ConsoleWriter:
 		if is_table:
 			node.queue_free()
 			return null
+		if target is ConsoleRichTextLabel:
+			# Don't add nodes directly to rich text label. 
+			console.writer.add(node)
+			return node
 		if node is ConsoleRichTextLabel:
 			_current_console_rich_text_label = node
 		else:
@@ -127,12 +131,6 @@ class RichTextConsoleWriter extends ConsoleWriter:
 	func _get_last_label_text() -> String:
 		return _current_text_part
 	
-	func printjson_out(elems: Array) -> String:
-		if target_rich_text_label:
-			return target_rich_text_label.printjson_out(elems)
-		var writer := add_text_container() as RichTextConsoleWriter
-		return writer.printjson_out(elems)
-	
 	func _finalize() -> void:
 		if target_rich_text_label:
 			target_rich_text_label.trim_lines()
@@ -173,11 +171,6 @@ func add(part: Control) -> Control:
 	else:
 		_current_console_rich_text_label = null
 	return part
-
-func printjson_out(elems: Array, target_writer: ConsoleWriter) -> String:
-	if target_writer is RichTextConsoleWriter:
-		return target_writer.printjson_out(elems)
-	return super(elems, target_writer)
 
 ## Enforce the max part limit on both controls and individual lines in rich text label
 func limit_parts() -> void:

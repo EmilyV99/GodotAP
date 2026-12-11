@@ -244,62 +244,6 @@ func _do_reset_size() -> void:
 	_reset_size_is_queued = false
 	reset_size()
 
-func printjson_out(elems: Array) -> String:
-	var s := ""
-	for elem in elems:
-		var txt: String = elem["text"]
-		if txt.is_empty():
-			continue
-		var part: Part
-		match elem.get("type", "text"):
-			"hint_status":
-				var stat = elem["hint_status"] as NetworkHint.Status
-				var stat_name: String = NetworkHint.status_names.get(stat, "(unknown)")
-				var color: AP.RichColor = NetworkHint.status_colors.get(stat, AP.RichColor.RED)
-
-				part = Part.make_text(txt, stat_name, AP.ComplexColor.as_rich(color))
-			"player_name":
-				part = Part.make_text(txt, "Arbitrary Player Name", AP.ComplexColor.as_special(AP.SpecialColor.ANY_PLAYER))
-			"item_name":
-				part = Part.make_text(txt, "Arbitrary Item Name", AP.ComplexColor.as_special(AP.SpecialColor.ITEM))
-			"location_name":
-				part = Part.make_text(txt, "Arbitrary Location Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
-			"entrance_name":
-				part = Part.make_text(txt, "Arbitrary Entrance Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
-			"player_id":
-				var plyr_id = int(txt)
-				part = make_player(plyr_id)
-			"item_id":
-				var item_id = int(txt)
-				var plyr_id = int(elem["player"])
-				var data: DataCache = Archipelago.conn.get_gamedata_for_player(plyr_id)
-				var flags := int(elem["flags"])
-				part = make_item(item_id, flags, data)
-			"location_id":
-				var loc_id = int(txt)
-				var plyr_id = int(elem["player"])
-				var data: DataCache = Archipelago.conn.get_gamedata_for_player(plyr_id)
-				part = make_location(loc_id, data)
-			"text":
-				part = Part.make_text(txt)
-			"color":
-				part = Part.make_text(txt)
-				# No handling for colors
-				# var col_str: String = elem["color"]
-				# if col_str.ends_with("_bg"): # no handling for bg colors, just convert to fg
-				# 	col_str = col_str.substr(0,col_str.length()-3)
-				# match col_str:
-				# 	"bold":
-				# 		part.bold = true
-				# 	"underline":
-				# 		pass #part.underline = true
-				# 	_:
-				# 		pass #part.color = AP.color_from_name(part, col_str, part.color)
-		if part:
-			s += part.text
-			add(part)
-	return s
-
 class Part:
 	var text: String
 	var tooltip: String
