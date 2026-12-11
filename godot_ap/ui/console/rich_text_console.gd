@@ -9,9 +9,14 @@
 class RichTextConsoleWriter extends ConsoleWriter:
 	var target_rich_text_label: ConsoleRichTextLabel:
 		get:
+			if subtarget:
+				return subtarget
 			if target is ConsoleRichTextLabel and is_instance_valid(target):
 				return target
 			return null
+	var subtarget: ConsoleRichTextLabel
+	var automatically_create_rich_text_labels: bool = false
+	var is_table: bool = false
 	var _current_text_part: String
 	var _current_console_rich_text_label: ConsoleRichTextLabel
 
@@ -24,6 +29,9 @@ class RichTextConsoleWriter extends ConsoleWriter:
 		return part
 
 	func _add_to_target(node: Control) -> Control:
+		if is_table:
+			node.queue_free()
+			return null
 		if node is ConsoleRichTextLabel:
 			_current_console_rich_text_label = node
 		else:
@@ -37,6 +45,7 @@ class RichTextConsoleWriter extends ConsoleWriter:
 	
 	## Print text into the console.
 	func add_text(text: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleWriter:
+		_prepare_print()
 		_current_text_part = text
 		if target_rich_text_label:
 			target_rich_text_label.add_part(text, ttip, col)
@@ -52,11 +61,13 @@ class RichTextConsoleWriter extends ConsoleWriter:
 		
 	## Print location into the console
 	func add_location(id: int, data: DataCache) -> ConsoleWriter:
+		_prepare_print()
 		if target_rich_text_label:
 			_current_text_part = target_rich_text_label.add(ConsoleRichTextLabel.make_location(id, data)).text
 		return super(id, data)
 	## Print item into the console
 	func add_item(id: int, flags: int, data: DataCache) -> ConsoleWriter:
+		_prepare_print()
 		if target_rich_text_label:
 			_current_text_part = target_rich_text_label.add(ConsoleRichTextLabel.make_item(id, flags, data)).text
 		return super(id, flags, data)
@@ -67,6 +78,7 @@ class RichTextConsoleWriter extends ConsoleWriter:
 		return add_nil()
 	## Print player into the console
 	func add_player(id: int) -> ConsoleWriter:
+		_prepare_print()
 		if target_rich_text_label:
 			_current_text_part = target_rich_text_label.add_player(id).text
 			return self
@@ -77,12 +89,38 @@ class RichTextConsoleWriter extends ConsoleWriter:
 			return add_player(player.slot)
 		return add_nil()
 
+	## Add an empty line
+	func add_blank() -> ConsoleWriter:
+		if is_table and target_rich_text_label:
+			target_rich_text_label.add_line()
+			return self
+		return super()
+
+	## Add foldable container into the console. Returns new ConsoleWriter with container as the new target.
+	func add_foldable_container(text: String, ttip := "", color := AP.ComplexColor.NIL) -> ConsoleWriter:
+		return add_container(ConsoleFoldableContainer.make(text, ttip, color))
+
 	## Add rich text label as a container into the console. Returns new ConsoleWriter with rich text label as the new target.
 	func add_text_container() -> ConsoleWriter:
 		if _current_console_rich_text_label and is_instance_valid(_current_console_rich_text_label):
 			_current_console_rich_text_label.add_line()
 			return make(console, _current_console_rich_text_label)
 		return add_container(ConsoleRichTextLabel.make())
+
+	## Add table into the console. Returns new ConsoleWriter with container as the new target.
+	func add_grid_container(columns: int, _separation: int = -1) -> ConsoleWriter:
+		var writer := add_text_container()
+		if writer is RichTextConsoleWriter:
+			writer.is_table = true
+			writer.target_rich_text_label.columns = columns
+		return writer
+
+	## Add vbox container into the console. Returns new ConsoleWriter with container as the new target.
+	func add_vbox_container() -> ConsoleWriter:
+		var writer := super()
+		if writer is RichTextConsoleWriter:
+			writer.automatically_create_rich_text_labels = true
+		return writer
 
 	func _get_last_label_text() -> String:
 		return _current_text_part
@@ -97,6 +135,14 @@ class RichTextConsoleWriter extends ConsoleWriter:
 		if target_rich_text_label:
 			if not target_rich_text_label.finished.is_connected(console._on_new_message):
 				target_rich_text_label.finished.connect(console._on_new_message.bind(target_rich_text_label), CONNECT_ONE_SHOT)
+
+	func _prepare_print() -> void:
+		if automatically_create_rich_text_labels:
+			var writer := add_text_container()
+			subtarget = writer.target
+			_current_console_rich_text_label = subtarget
+		if is_table and target_rich_text_label:
+			target_rich_text_label.add_line()
 
 ## Create a console writer for a container, or the console itself if null.
 func make_console_writer(target: Control = null) -> ConsoleWriter:
