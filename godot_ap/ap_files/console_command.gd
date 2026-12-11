@@ -118,57 +118,52 @@ func get_helptext() -> String:
 ## [br][br]
 ## [param target] may only be [code]null[/code] or of type [ConsoleFoldableContainer] or 
 ## [Container].
-func output_helptext(console: BaseConsole, target = null) -> void:
+func output_helptext(console: BaseConsole, target: Control = null) -> void:
 	var texts: Array[CmdHelpText] = []
 	for ht in help_text:
 		if ht.cond and not ht.cond.call(): continue
 		texts.append(ht)
-		
+	
+	var writer := console.make_console_writer(target)
 	if not target:
 		for ht in texts:
-			console.add(BaseConsole.make_text("%s %s" % [text, ht.args],
+			writer.add_text("%s %s" % [text, ht.args],
 					"",
-					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE)))
-			var indent := BaseConsole.make_indent(HELPTEXT_INDENT)
-			console.add(indent)
-			indent.add_child(BaseConsole.make_text(ht.text,
+					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))
+			writer.add_indented_container(HELPTEXT_INDENT).add_text(ht.text,
 					"",
-					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE)))
+					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))
 			
 	elif target is ConsoleFoldableContainer:
 		for ht in texts:
-			target.add(BaseConsole.make_text("%s %s" % [text, ht.args],
+			writer.add_text("%s %s" % [text, ht.args],
 					"",
-					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE)))
-			target.add(console.make_header_spacing(0))
-			var indent := BaseConsole.make_indent(HELPTEXT_INDENT)
-			target.add(indent)
-			var vbox := VBoxContainer.new()
-			indent.add_child(vbox)
-			vbox.add_child(BaseConsole.make_text(ht.text,
+					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))
+			writer.add_header_spacing(0)
+			var vbox_writer := writer.add_indented_container(HELPTEXT_INDENT).add_vbox_container()
+			vbox_writer.add_text(ht.text,
 					"",
-					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE)))
-			vbox.add_child(console.make_header_spacing(0))
+					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))
+			vbox_writer.add_header_spacing(0)
 
 	elif target is Container:
 		for ht in texts:
-			target.add_child(BaseConsole.make_text("%s %s" % [text, ht.args],
+			writer.add_text("%s %s" % [text, ht.args],
 					"",
-					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE)))
-			target.add_child(console.make_header_spacing(0))
-			target.add_child(BaseConsole.make_indent(HELPTEXT_INDENT))
-			target.add_child(BaseConsole.make_text(ht.text,
+					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))
+			writer.add_header_spacing(0)
+			writer.add_indented_container(HELPTEXT_INDENT).add_text(ht.text,
 					"",
-					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE)))
-			target.add_child(console.make_header_spacing(0))
-			target.add_child(BaseConsole.make_indent(-HELPTEXT_INDENT))
+					AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))
+			writer.add_header_spacing(0)
+			writer.add_indented_container(-HELPTEXT_INDENT)
 
 
 ## Output usage instructions to [param console].
 func output_usage(console: BaseConsole) -> void:
-	console.add(BaseConsole.make_text("Usage:\n%s" % get_helptext(),
+	console.add_text("Usage:\n%s" % get_helptext(),
 			"",
-			AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE)))
+			AP.ComplexColor.as_special(AP.SpecialColor.UI_MESSAGE))
 
 
 ## Returns [code]true[/code] if this command is currently disabled. Returns [code]false[/code]

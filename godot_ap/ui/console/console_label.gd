@@ -114,6 +114,28 @@ func set_color(col: AP.ComplexColor) -> void:
 	else:
 		color_override = str(col.plain)
 
+static func make_text(txt: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleLabel:
+	return make_col(txt, col, ttip)
+static func make_c_text(txt: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleLabel:
+	var part := make_text(txt, ttip, col)
+	part.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return part
+static func make_location(id: int, data: DataCache) -> ConsoleLabel:
+	return make_text(data.get_loc_name(id), "", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
+static func make_item(id: int, flags: int, data: DataCache) -> ConsoleLabel:
+	var ttip = "Type: %s" % AP.get_item_classification(flags)
+	var color := AP.ComplexColor.as_special(AP.get_item_class_color(flags))
+	return make_text(data.get_item_name(id), ttip, color)
+
+static func make_player(id: int) -> ConsoleLabel:
+	var player: NetworkPlayer = Archipelago.conn.get_player(id)
+	var ttip = "Game: %s" % Archipelago.conn.get_slot(id).game
+	if not player.alias.is_empty():
+		ttip += "\nSlot: %s" % player.name
+	var color := (AP.SpecialColor.OWN_PLAYER if id == Archipelago.conn.player_id else
+		AP.SpecialColor.ANY_PLAYER)
+	return make_text(player.name, ttip, AP.ComplexColor.as_special(color))
+
 var __theme_changing: bool = false
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and not __theme_changing:

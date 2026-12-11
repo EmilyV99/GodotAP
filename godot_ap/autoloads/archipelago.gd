@@ -167,9 +167,9 @@ class ComplexColor:
 	func calculate(node: Control) -> Color:
 		if rich:
 			return AP.get_rich_color(node, rich)
-		if special:
+		if special is SpecialColor:
 			return AP.get_special_color(node, special)
-		return AP.color_from_name(node, plain)
+		return AP.color_from_name(node, plain if plain is String else "nil")
 		
 		
 	## A default value.
@@ -416,13 +416,13 @@ func ap_disconnect() -> void:
 		hang_clock.start(hang_clock.wait_time)
 	AP.close_logger()
 	if output_console:
-		var part := BaseConsole.make_text("Disconnecting...",
+		var part := output_console.writer.add_text("Disconnecting...",
 				"%s:%s %s" % [creds.ip, creds.port, creds.slot],
-				ComplexColor.as_special(SpecialColor.UI_MESSAGE))
-		output_console.add(part)
+				ComplexColor.as_special(SpecialColor.UI_MESSAGE)).last_label
 		while status != APStatus.DISCONNECTED:
 			await status_updated
-		part.text = "Disconnected from AP."
+		if part:
+			part.text = "Disconnected from AP."
 
 
 ## Forcibly disconnect. Use [method AP.ap_disconnect] to disconnect normally if possible.
@@ -554,10 +554,9 @@ func _poll() -> void:
 						if _wss:
 							_connect_attempts += 1
 					elif output_console and not _connecting_part:
-						_connecting_part = output_console.add(
-								BaseConsole.make_text("Connecting...",
+						_connecting_part = output_console.writer.add_text("Connecting...",
 										"%s:%s %s" % [creds.ip, creds.port, creds.slot],
-										ComplexColor.as_special(SpecialColor.UI_MESSAGE)))
+										ComplexColor.as_special(SpecialColor.UI_MESSAGE)).last_label
 					_socket_state = _socket.get_ready_state()
 					
 				WebSocketPeer.STATE_CONNECTING: # Continue trying to make new connection
@@ -915,14 +914,13 @@ func _receive_item(index: int, item: NetworkItem) -> bool:
 	var msg := ""
 	if item.loc_id < 0:
 		if output_console and _printout_recieved_items:
-			var flowbox := ConsoleHFlow.new()
-			flowbox.add_text_split(conn.get_player().output())
-			flowbox.add_text_split(BaseConsole.make_text(" got "))
-			flowbox.add_text_split(item.output())
-			flowbox.add_text_split(BaseConsole.make_text(" ("))
-			flowbox.add_text_split(BaseConsole.make_location(item.loc_id, data))
-			flowbox.add_text_split(BaseConsole.make_text(")"))
-			output_console.add(flowbox)
+			var text_writer := output_console.writer.add_text_container()
+			text_writer.add_player_from_network_player(conn.get_player())
+			text_writer.add_text(" got ")
+			text_writer.add_item_from_network_item(item)
+			text_writer.add_text(" (")
+			text_writer.add_location(item.loc_id, data)
+			text_writer.add_text(")")
 		
 		msg = "You found your %s at %s!" % [
 				data.get_item_name(item.id),
@@ -932,14 +930,13 @@ func _receive_item(index: int, item: NetworkItem) -> bool:
 		
 	elif item.dest_player_id == item.src_player_id:
 		if output_console and _printout_recieved_items:
-			var flowbox := ConsoleHFlow.new()
-			flowbox.add_text_split(conn.get_player().output())
-			flowbox.add_text_split(BaseConsole.make_text(" found their "))
-			flowbox.add_text_split(item.output())
-			flowbox.add_text_split(BaseConsole.make_text(" ("))
-			flowbox.add_text_split(BaseConsole.make_location(item.loc_id, data))
-			flowbox.add_text_split(BaseConsole.make_text(")"))
-			output_console.add(flowbox)
+			var text_writer := output_console.writer.add_text_container()
+			text_writer.add_player_from_network_player(conn.get_player())
+			text_writer.add_text(" found their ")
+			text_writer.add_item_from_network_item(item)
+			text_writer.add_text(" (")
+			text_writer.add_location(item.loc_id, data)
+			text_writer.add_text(")")
 		
 		msg = "You found your %s at %s!" % [
 				data.get_item_name(item.id),
@@ -950,16 +947,15 @@ func _receive_item(index: int, item: NetworkItem) -> bool:
 	else:
 		var src_data: DataCache = conn.get_gamedata_for_player(item.src_player_id)
 		if output_console and _printout_recieved_items:
-			var flowbox := ConsoleHFlow.new()
-			flowbox.add_text_split(conn.get_player(item.src_player_id).output())
-			flowbox.add_text_split(BaseConsole.make_text(" sent "))
-			flowbox.add_text_split(item.output())
-			flowbox.add_text_split(BaseConsole.make_text(" to "))
-			flowbox.add_text_split(conn.get_player().output())
-			flowbox.add_text_split(BaseConsole.make_text(" ("))
-			flowbox.add_text_split(BaseConsole.make_location(item.loc_id, src_data))
-			flowbox.add_text_split(BaseConsole.make_text(")"))
-			output_console.add(flowbox)
+			var text_writer := output_console.writer.add_text_container()
+			text_writer.add_player_from_network_player(conn.get_player(item.src_player_id))
+			text_writer.add_text(" sent ")
+			text_writer.add_item_from_network_item(item)
+			text_writer.add_text(" to ")
+			text_writer.add_player_from_network_player(conn.get_player())
+			text_writer.add_text(" (")
+			text_writer.add_location(item.loc_id, src_data)
+			text_writer.add_text(")")
 
 		msg = "%s found your %s at their %s!" % [
 			conn.get_player_name(item.src_player_id),
@@ -1057,8 +1053,8 @@ func ap_reconnect_to_save() -> void:
 				s += "Please reconnect to the room previously used by this save file!"
 			else:
 				s += "Connect to a room when ready."
-			output_console.add(BaseConsole.make_text(s, "",
-					ComplexColor.as_special(SpecialColor.UI_MESSAGE)))
+			output_console.writer.add_text(s, "",
+					ComplexColor.as_special(SpecialColor.UI_MESSAGE))
 	else:
 		ap_reconnect()
 
@@ -1158,10 +1154,10 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 	cmd_manager.reset()
 	cmd_manager.register_default(func(mgr: CommandManager, msg: String):
 		if msg[0] == "/":
-			mgr.console.add(BaseConsole.make_text(
+			mgr.console.writer.add_text(
 					"Unknown command '%s' - use '/help' to see commands" % msg.split(" ", true, 1)[0],
 					"",
-					ComplexColor.as_special(SpecialColor.UI_MESSAGE)))
+					ComplexColor.as_special(SpecialColor.UI_MESSAGE))
 		else:
 			if _ensure_connected(mgr.console):
 				send_command("Say", { "text": msg }))
@@ -1220,23 +1216,15 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 			var filt := msg.substr(11)
 			var data: DataCache = conn.get_gamedata_for_player()
 			
-			var grid := GridContainer.new()
-			grid.columns = 2
-			grid.add_theme_constant_override(&"h_separation", 80)
-			
 			var title := "LOCATIONS"
 			if filt: title += " (%s)" % filt
-			var folder := BaseConsole.make_foldable("[ %s ]" % title, msg,
+			var folder_writer := mgr.console.writer.add_foldable_container("[ %s ]" % title, msg,
 					ComplexColor.as_special(SpecialColor.UI_MESSAGE))
-			mgr.console.add(folder)
-			folder.add(grid)
-			folder.fold(false)
+			var grid_writer := folder_writer.add_grid_container(2, 80)
+			folder_writer.target.fold(false)
 			
-			var h1 := BaseConsole.make_text("Location Name:")
-			grid.add_child(h1)
-			if filt:
-				h1.tooltip_text = "Filter: " + filt
-			grid.add_child(BaseConsole.make_text("Status:"))
+			grid_writer.add_text("Location Name:", ("Filter: " + filt) if filt else "")
+			grid_writer.add_text("Status:")
 			
 			var ids: Array = data.location_name_to_id.values()
 			var _index_dict := {}
@@ -1252,9 +1240,9 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 					var color := ComplexColor.as_rich(
 							NetworkHint.status_colors.get(loc_status, RichColor.RED))
 					var stat_name: String = NetworkHint.status_names.get(loc_status, "Not Found")
-					grid.add_child(BaseConsole.make_text(loc_name, "Location %d" % lid, color))
-					grid.add_child(BaseConsole.make_text(stat_name, "", color))
-			mgr.console.add_header_spacing()
+					grid_writer.add_text(loc_name, "Location %d" % lid, color)
+					grid_writer.add_text(stat_name, "", color)
+			mgr.console.writer.add_header_spacing()
 			))
 	
 	cmd_manager.register_command(ConsoleCommand.new("/items")
@@ -1267,17 +1255,11 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 			var filt := msg.substr(7)
 			var data: DataCache = conn.get_gamedata_for_player()
 
-			var grid := GridContainer.new()
-			grid.columns = 2
-			grid.add_theme_constant_override(&"h_separation", 80)
-
 			var title := "ITEMS"
 			if filt: title += " (%s)" % filt
-			var folder := BaseConsole.make_foldable("[ %s ]" % title, msg,
+			var folder_writer := mgr.console.writer.add_foldable_container("[ %s ]" % title, msg,
 					ComplexColor.as_special(SpecialColor.UI_MESSAGE))
-			mgr.console.add(folder)
-			folder.add(grid)
-			folder.fold(false)
+			folder_writer.target.fold(false)
 
 			var item_dict := {}
 			for item in conn.received_items:
@@ -1310,35 +1292,30 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 						found_second_column = true
 						break
 			
+			var grid_writer := folder_writer.add_grid_container(2 if found_second_column else 1, 80)
 			var filt_ttip := "Filter: " + filt
 			if found_any:
-				grid.columns = 2 if found_second_column else 1
-				var h1 := BaseConsole.make_text("Item Name:")
-				grid.add_child(h1)
-				if filt:
-					h1.tooltip_text = filt_ttip
+				grid_writer.add_text("Item Name:", filt_ttip if filt else "")
 				if found_second_column:
-					grid.add_child(BaseConsole.make_text("Num Collected:"))
+					grid_writer.add_text("Num Collected:")
 				for iid in ids:
 					var itm_name = data.get_item_name(iid)
 					if not filt or (filt.to_lower() in itm_name.to_lower()):
 						var flag_options = item_dict.get(iid)
 						if flag_options:
 							for flags in flag_options.keys():
-								var c1 := BaseConsole.make_item(iid, flags, data)
-								grid.add_child(c1)
-								grid.add_child(
-										BaseConsole.make_text("x%d" % flag_options[flags], "",
-												ComplexColor.as_rich(c1.rich_color)))
+								grid_writer.add_item(iid, flags, data)
+								grid_writer.add_text("x%d" % flag_options[flags], "",
+												AP.ComplexColor.as_special(AP.get_item_class_color(flags)))
 						else:
-							grid.add_child(BaseConsole.make_text(itm_name, "Item %d" % iid))
+							grid_writer.add_text(itm_name, "Item %d" % iid)
 							if found_second_column:
-								grid.add_child(Control.new())
+								grid_writer.add_blank()
 			elif filt:
-				grid.add_child(BaseConsole.make_text(
+				grid_writer.add_text(
 					"No%s items found!" % (" matching" if filt else ""), filt_ttip, 
-					ComplexColor.as_rich(AP.RichColor.SALMON)))
-			mgr.console.add_header_spacing()
+					ComplexColor.as_rich(AP.RichColor.SALMON))
+			mgr.console.writer.add_header_spacing()
 			))
 			
 	if server_autofills: # Autofill for some AP commands
@@ -1380,29 +1357,29 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 						var loc_name := data.get_loc_name(loc)
 						if loc_name.strip_edges().to_lower() == command_args[1].strip_edges().to_lower():
 							if conn.slot_locations[loc]:
-								mgr.console.add(BaseConsole.make_text("Location already sent!", "",
-										ComplexColor.as_special(SpecialColor.UI_MESSAGE)))
+								mgr.console.writer.add_text("Location already sent!", "",
+										ComplexColor.as_special(SpecialColor.UI_MESSAGE))
 							else:
-								mgr.console.add(BaseConsole.make_text(
+								mgr.console.writer.add_text(
 										"Sending location '%s'!" % loc_name,
 										"",
-										ComplexColor.as_special(SpecialColor.UI_MESSAGE)))
+										ComplexColor.as_special(SpecialColor.UI_MESSAGE))
 								collect_location(loc)
 							return
-					mgr.console.add(BaseConsole.make_text(
+					mgr.console.writer.add_text(
 							"Location '%s' not found! Check spelling?" % command_args[1].strip_edges(),
 							"",
-							ComplexColor.as_special(SpecialColor.UI_MESSAGE)))
+							ComplexColor.as_special(SpecialColor.UI_MESSAGE))
 				else:
 					cmd.output_usage(mgr.console)))
 		
 		cmd_manager.register_command(ConsoleCommand.new("/lock_info").debug()
 			.add_help("", "Prints the connection lock info")
 			.set_call(func(mgr: CommandManager, _cmd: ConsoleCommand, _msg: String):
-				mgr.console.add(BaseConsole.make_text(
+				mgr.console.writer.add_text(
 						"%s" % (str(aplock) if aplock else "No Lock Active"),
 						"",
-						ComplexColor.as_special(SpecialColor.UI_MESSAGE)))))
+						ComplexColor.as_special(SpecialColor.UI_MESSAGE))))
 				
 		cmd_manager.register_command(ConsoleCommand.new("/unlock_connection").debug()
 			.add_help("", "Unlocks the connection lock, so that any valid slot can be connected to (instead of only the slot previously connected to)")
@@ -1451,25 +1428,24 @@ func init_command_manager(can_connect: bool, server_autofills: bool = true):
 						cmd.output_usage(mgr.console)
 						return
 				set_tag(tag, state)
-				mgr.console.add(BaseConsole.make_text("Set tag '%s' to %s" % [args[1], state], "",
-						ComplexColor.as_special(SpecialColor.UI_MESSAGE)))))
+				mgr.console.writer.add_text("Set tag '%s' to %s" % [args[1], state], "",
+						ComplexColor.as_special(SpecialColor.UI_MESSAGE))))
 				
 		cmd_manager.register_command(ConsoleCommand.new("/tags").debug()
 			.add_help("", "Prints out your connection tags")
 			.set_call(func(mgr: CommandManager, _cmd: ConsoleCommand, _msg: String):
-					mgr.console.add(BaseConsole.make_text(str(AP_GAME_TAGS), "",
-					ComplexColor.as_special(SpecialColor.UI_MESSAGE)))))
+					mgr.console.writer.add_text(str(AP_GAME_TAGS), "",
+					ComplexColor.as_special(SpecialColor.UI_MESSAGE))))
 				
 		cmd_manager.register_command(ConsoleCommand.new("/slot_data").debug()
 			.add_help("", "Prints slot_data")
 			.add_disable(is_not_connected)
 			.set_call(func(mgr: CommandManager, _cmd: ConsoleCommand, _msg: String):
-					var folder := BaseConsole.make_foldable("[ SLOT_DATA ]", "/slot_data",
-							ComplexColor.as_special(SpecialColor.UI_MESSAGE))
-					mgr.console.add(folder)
-					folder.add(BaseConsole.make_indented_block(
-							JSON.stringify(Archipelago.conn.slot_data, "\t"), 25))
-					folder.fold(false)
+					var folder_writer := mgr.console.writer.add_foldable_container("[ SLOT_DATA ]", "/slot_data",
+							ComplexColor.as_special(SpecialColor.UI_MESSAGE)
+							)
+					folder_writer.target.fold(false)
+					folder_writer.add_json(Archipelago.conn.slot_data, 25)
 					))
 		
 		cmd_manager.setup_debug_commands()
@@ -1667,8 +1643,8 @@ func set_misc_tags(tags: Array[String]) -> void:
 func _ensure_connected(console: BaseConsole) -> bool:
 	if status == APStatus.PLAYING:
 		return true
-	console.add(BaseConsole.make_text("Not connected to Archipelago! Please connect first!", "",
-			ComplexColor.as_special(SpecialColor.UI_MESSAGE)))
+	console.writer.add_text("Not connected to Archipelago! Please connect first!", "",
+			ComplexColor.as_special(SpecialColor.UI_MESSAGE))
 	return false
 
 

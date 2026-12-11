@@ -78,5 +78,5 @@ func _to_string():
 
 ## Create a label describing this item for outputting to a console.
 func output() -> ConsoleLabel:
-	return BaseConsole.make_item(id, flags,
+	return ConsoleLabel.make_item(id, flags,
 			Archipelago.conn.get_gamedata_for_player(dest_player_id))
