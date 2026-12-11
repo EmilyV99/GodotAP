@@ -19,6 +19,256 @@
 
 static var console_label_fonts: FontStorage
 
+## The console's base writer.
+var writer: ConsoleWriter = make_console_writer(self)
+
+class ConsoleWriter:
+	## The root console.
+	var console: BaseConsole
+	## The target container nodes are added to.
+	var target: Control
+	## The last control added.
+	var last_added: Control
+	## The last added control casted into a label. This may return null on extended classes.
+	var last_label: ConsoleLabel:
+		get:
+			if last_added is ConsoleLabel:
+				return last_added
+			return null
+	## The text of the last label added.
+	var last_text: String:
+		get: return _get_last_label_text()
+	var bold: bool
+	var italic: bool
+	var underline: bool
+
+	signal node_added(node: Control)
+
+	func _add_to_target(node: Control) -> Control:
+		last_added = node
+		if target is BaseConsole or target is ConsoleFoldableContainer:
+			return target.add(node)
+		if target is ConsoleHFlow:
+			target.add_text_split(node)
+			return node
+		target.add_child(node)
+		return node
+	
+	## Make a new ConsoleWriter attached to a console and a target. See `BaseConsole.make_console_writer`.
+	static func make(_console: BaseConsole, _target: Control = null) -> ConsoleWriter:
+		var part := ConsoleWriter.new()
+		part.console = _console
+		part.target = _target if _target else _console
+		return part
+
+	## Print the node into the console.
+	func add(node: Control) -> ConsoleWriter:
+		_add_to_target(node)
+		node_added.emit(node)
+		return self
+
+	## Print nothing into the console, clearing context of previously added parts.
+	func add_nil() -> ConsoleWriter:
+		last_added = null
+		return self
+
+	## Add container into the console. Returns a new ConsoleWriter with container as the new target.
+	func add_container(node: Control) -> ConsoleWriter:
+		return make(console, _add_to_target(node))
+	
+	## Print text into the console.
+	func add_text(text: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleWriter:
+		add(ConsoleLabel.make_text(text, ttip, col))
+		return self
+
+	## Add text onto the last label if applicable, otherwise add new label
+	func append_text(text: String) -> ConsoleWriter:
+		if last_label:
+			last_label.text += text
+			return self
+		return add_text(text)
+		
+	## Print location into the console
+	func add_location(id: int, data: DataCache) -> ConsoleWriter:
+		return add(ConsoleLabel.make_location(id, data))
+	## Print item into the console
+	func add_item(id: int, flags: int, data: DataCache) -> ConsoleWriter:
+		return add(ConsoleLabel.make_item(id, flags, data))
+	## Print network item into the console
+	func add_item_from_network_item(item: NetworkItem) -> ConsoleWriter:
+		if item: return add(item.output())
+		return add_nil()
+	## Print player into the console
+	func add_player(id: int) -> ConsoleWriter:
+		return add(ConsoleLabel.make_player(id))
+	## Print player into the console
+	func add_player_from_network_player(player: NetworkPlayer) -> ConsoleWriter:
+		if player:
+			return add(player.output())
+		return add_nil()
+
+	static func _make_spacing(space: Vector2) -> Control:
+		var part = Control.new()
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		part.custom_minimum_size = space
+		return part
+
+	## Add spacing into the console.
+	func add_header_spacing(vspace: float = -0.5) -> ConsoleWriter:
+		if vspace < 0:
+			vspace = console.get_line_height() * abs(vspace)
+		return add(_make_spacing(Vector2(0,vspace)))
+
+	## Add an empty control
+	func add_blank() -> ConsoleWriter:
+		var part := Control.new()
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		return add(part)
+
+	## Add indented container into the console.
+	func add_indented_container(indent: int) -> ConsoleWriter:
+		var node := MarginContainer.new()
+		node.add_theme_constant_override(&"margin_left", indent)
+		node.add_theme_constant_override(&"margin_right", 0)
+		node.add_theme_constant_override(&"margin_top", 0)
+		node.add_theme_constant_override(&"margin_bottom", 0)
+		return add_container(node)
+	
+	## Print indented block of text into the console.
+	func add_indented_block(s: String, indent: float) -> ConsoleWriter:
+		var root := VBoxContainer.new()
+		root.theme_type_variation = "Console_VBox"
+		var container: VBoxContainer
+		var spl = s.split("\n")
+		var indent_depth: int = -1
+		for line in spl:
+			var sz: int = line.length()
+			line = line.lstrip("\t")
+			sz -= line.length()
+			if sz != indent_depth:
+				container = VBoxContainer.new()
+				var margin := MarginContainer.new()
+				margin.add_child(container)
+				margin.add_theme_constant_override(&"margin_left", ceili(indent * sz))
+				margin.add_theme_constant_override(&"margin_top", 0)
+				margin.add_theme_constant_override(&"margin_right", 0)
+				margin.add_theme_constant_override(&"margin_bottom", 0)
+				indent_depth = sz
+				root.add_child(margin)
+
+			container.add_child(ConsoleLabel.make_text(line, ""))
+		return add(root)
+
+	## Print json into the console.
+	func add_json(json: Variant, indent: int, dictionary_key: Variant = null) -> ConsoleWriter:
+		var prepend_str: String = "\"%s\": " % dictionary_key if dictionary_key != null else ""
+		if json is Array:
+			if json.size():
+				var folder_writer := add_foldable_container(prepend_str + "[")
+				var vbox_writer := folder_writer.add_indented_container(indent).add_vbox_container()
+				(vbox_writer.target as VBoxContainer).theme_type_variation = "Console_VBox"
+				for v: Variant in json:
+					vbox_writer.add_json(v, indent)
+				var folder := folder_writer.target as ConsoleFoldableContainer
+				folder.add_tail("]", true)
+				folder.show_text = " (Expand)"
+				folder.hide_text = " (Collapse)"
+				folder.fold(false)
+			else:
+				add_text(prepend_str + "[]")
+		elif json is Dictionary:
+			if json.size():
+				var folder_writer := add_foldable_container(prepend_str + "{")
+				var vbox_writer := folder_writer.add_indented_container(indent).add_vbox_container()
+				(vbox_writer.target as VBoxContainer).theme_type_variation = "Console_VBox"
+				for k: String in json.keys():
+					vbox_writer.add_json(json[k], indent, k)
+				var folder := folder_writer.target as ConsoleFoldableContainer
+				folder.add_tail("}", true)
+				folder.show_text = " (Expand)"
+				folder.hide_text = " (Collapse)"
+				folder.fold(false)
+			else:
+				add_text(prepend_str + "{}")
+		else:
+			add_text(prepend_str + str(json))
+		return self
+
+	## Add foldable container into the console. Returns new ConsoleWriter with container as the new target.
+	func add_foldable_container(text: String, ttip := "", color := AP.ComplexColor.NIL) -> ConsoleWriter:
+		return add_container(ConsoleFoldableContainer.make(text, ttip, color))
+
+	## Add flowbox container into the console. Returns new ConsoleWriter with container as the new target.
+	func add_text_container() -> ConsoleWriter:
+		return add_container(ConsoleHFlow.new())
+
+	## Add grid container into the console. Returns new ConsoleWriter with container as the new target.
+	func add_grid_container(columns: int, separation: int = -1) -> ConsoleWriter:
+		var grid: GridContainer = GridContainer.new()
+		grid.columns = columns
+		if separation >= 0:
+			grid.add_theme_constant_override(&"h_separation", separation)
+		return add_container(grid)
+
+	## Add vbox container into the console. Returns new ConsoleWriter with container as the new target.
+	func add_vbox_container() -> ConsoleWriter:
+		return add_container(VBoxContainer.new())
+
+	## Set to make bold text
+	func push_bold(val: bool = true, single: bool = true) -> ConsoleWriter:
+		bold = val
+		_connect_apply_fn(_apply_bold, val, single)
+		return self
+	## Overridible - Apply bold to node
+	func _apply_bold(node: Control) -> void:
+		if node is ConsoleLabel:
+			node.bold = true
+	## Set to make italic text
+	func push_italic(val: bool = true, single: bool = true) -> ConsoleWriter:
+		italic = val
+		_connect_apply_fn(_apply_italic, val, single)
+		return self
+	## Overridible - Apply italic to node
+	func _apply_italic(node: Control) -> void:
+		if node is ConsoleLabel:
+			node.italic = true
+	## Set to make underline text
+	func push_underline(val: bool = true, single: bool = true) -> ConsoleWriter:
+		underline = val
+		_connect_apply_fn(_apply_underline, val, single)
+		return self
+	## Overridible - Apply underline to node
+	func _apply_underline(_node: Control) -> void:
+		pass
+	
+	func _connect_apply_fn(fn: Callable, val: bool, single: bool) -> void:
+		if val:
+			node_added.connect(fn, CONNECT_REFERENCE_COUNTED | (CONNECT_ONE_SHOT if single else 0))
+		elif node_added.is_connected(fn):
+			node_added.disconnect(fn)
+
+	## Do extra steps when done building a text container. Override `_finalize` to control what is done here.
+	func finalize() -> ConsoleWriter:
+		_finalize()
+		return self
+
+	## Overridible - Get the text of the last part added.
+	func _get_last_label_text() -> String:
+		if target is ConsoleHFlow:
+			return target.last_text
+		if last_label:
+			return last_label.text
+		return ""
+
+	## Overridible - Actions done when finalized is called.
+	func _finalize() -> void:
+		if target and target.get_child_count() == 0:
+			target.queue_free()
+
+## Create a console writer for a container, or the console itself if null.
+func make_console_writer(target: Control = null) -> ConsoleWriter:
+	return ConsoleWriter.make(self, target)
+
 func pop_dropdown(target: Control) -> VBoxContainer:
 	var parent_window := get_window()
 	var window := Window.new()
@@ -73,19 +323,6 @@ func add(part: Control) -> Control:
 	queue_redraw()
 	return part
 
-static func make_text(text: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleLabel:
-	return ConsoleLabel.make_col(text, col, ttip)
-
-static func make_c_text(text: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleLabel:
-	var part := make_text(text, ttip, col)
-	part.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return part
-
-static func make_spacing(space: Vector2) -> Control:
-	var part = Control.new()
-	part.custom_minimum_size = space
-	return part
-
 func get_line_height() -> float:
 	var font_size: int = get_theme_font_size(&"font_size", "ConsoleLabel")
 	var fonts: Array[Font]
@@ -97,75 +334,16 @@ func get_line_height() -> float:
 	for f in fonts:
 		h = maxf(h,f.get_height(font_size))
 	return h
-func make_header_spacing(vspace: float = -0.5) -> Control:
-	if vspace < 0:
-		vspace = get_line_height() * abs(vspace)
-	return make_spacing(Vector2(0,vspace))
-func add_header_spacing(vspace: float = -0.5) -> Control:
-	return add(make_header_spacing(vspace))
-
-static func make_indent(indent: int) -> MarginContainer:
-	var part := MarginContainer.new()
-	part.add_theme_constant_override(&"margin_left", indent)
-	part.add_theme_constant_override(&"margin_right", 0)
-	part.add_theme_constant_override(&"margin_top", 0)
-	part.add_theme_constant_override(&"margin_bottom", 0)
-	return part
-
-static func make_indented_block(s: String, indent: float) -> VBoxContainer:
-	var root := VBoxContainer.new()
-	root.theme_type_variation = "Console_VBox"
-	var container: VBoxContainer
-	var spl = s.split("\n")
-	var indent_depth: int = -1
-	for line in spl:
-		var sz: int = line.length()
-		line = line.lstrip("\t")
-		sz -= line.length()
-		if sz != indent_depth:
-			container = VBoxContainer.new()
-			var margin := MarginContainer.new()
-			margin.add_child(container)
-			margin.add_theme_constant_override(&"margin_left", ceili(indent * sz))
-			margin.add_theme_constant_override(&"margin_top", 0)
-			margin.add_theme_constant_override(&"margin_right", 0)
-			margin.add_theme_constant_override(&"margin_bottom", 0)
-			indent_depth = sz
-			root.add_child(margin)
-
-		container.add_child(make_text(line, ""))
-	return root
-
-static func make_location(id: int, data: DataCache) -> ConsoleLabel:
-	return make_text(data.get_loc_name(id), "", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
-static func make_item(id: int, flags: int, data: DataCache) -> ConsoleLabel:
-	var ttip = "Type: %s" % AP.get_item_classification(flags)
-	var color := AP.ComplexColor.as_special(AP.get_item_class_color(flags))
-	return make_text(data.get_item_name(id), ttip, color)
-
-static func make_player(id: int) -> ConsoleLabel:
-	var player: NetworkPlayer = Archipelago.conn.get_player(id)
-	var ttip = "Game: %s" % Archipelago.conn.get_slot(id).game
-	if not player.alias.is_empty():
-		ttip += "\nSlot: %s" % player.name
-	var color := (AP.SpecialColor.OWN_PLAYER if id == Archipelago.conn.player_id else
-		AP.SpecialColor.ANY_PLAYER)
-	return make_text(player.name, ttip, AP.ComplexColor.as_special(color))
-
-static func make_foldable(text: String, ttip := "", color := AP.ComplexColor.NIL) -> ConsoleFoldableContainer:
-	return ConsoleFoldableContainer.make(text, ttip, color)
 
 var is_max_scroll := false
 
 func _ready():
 	theme_changed.connect(queue_redraw)
 	if Engine.is_editor_hint():
-		add(make_text("Test Font\n"))
-		add(make_text("Bold Font\n")).bold = true
-		add(make_text("Italic Font\n")).italic = true
-		var v: ConsoleLabel = add(make_text("BoldItalic Font\n"))
-		v.bold = true
-		v.italic = true
+		writer.add_text("Test Font\n")
+		writer.push_bold().add_text("Bold Font\n")
+		writer.push_italic().add_text("Italic Font\n")
+		writer.push_bold().push_italic().add_text("BoldItalic Font\n")
 		return
 	if parts_cont:
 		parts_cont.child_entered_tree.connect(_on_new_message)
@@ -234,17 +412,16 @@ func printjson_command(json: Dictionary) -> String:
 	var output_data := false
 	var pre_space := false
 	var post_space := false
-	var flowbox := ConsoleHFlow.new()
+	var text_writer := writer.add_text_container()
 	match json.get("type"):
 		"Chat":
 			var msg = json.get("message","")
-			var name_part: ConsoleLabel = Archipelago.conn.get_player(json["slot"]).output()
-			flowbox.add_text_split(name_part)
-			name_part.text += ": "
+			text_writer.add_player(json["slot"])
+			text_writer.append_text(": ")
+			var name_part := text_writer.last_text
 			if not msg.is_empty():
-				var lbl := make_text(msg)
-				flowbox.add_text_split(lbl)
-				s += name_part.text + msg
+				text_writer.add_text(msg)
+				s += name_part + msg
 		"CommandResult", "AdminCommandResult", "Goal", "Release", "Collect", "Tutorial":
 			pre_space = true
 			post_space = true
@@ -276,84 +453,78 @@ func printjson_command(json: Dictionary) -> String:
 			var spl := (elem["text"] as String).split(plyr.get_name(), true, 1)
 			if spl.size() == 2:
 				elem["text"] = spl[0]
-				s += printjson_out([elem], flowbox)
-				var plyr_lbl := plyr.output()
-				flowbox.add_text_split(plyr_lbl)
-				s += plyr_lbl.text
+				s += printjson_out([elem], text_writer)
+				text_writer.add_player_from_network_player(plyr)
+				s += text_writer.last_text
 				elem["text"] = spl[1]
-				s += printjson_out([elem], flowbox)
-				s += printjson_out(data, flowbox)
+				s += printjson_out([elem], text_writer)
+				s += printjson_out(data, text_writer)
 			else: output_data = true
 		_:
 			output_data = true
-	if flowbox.get_child_count() > 0:
-		add(flowbox)
-	else:
-		flowbox.queue_free()
-		flowbox = null
+	text_writer.finalize()
 	if pre_space and output_data:
-		add_header_spacing()
+		writer.add_header_spacing()
 	if output_data:
-		if not flowbox: flowbox = ConsoleHFlow.new()
-		s += printjson_out(json["data"], flowbox)
-		add(flowbox)
+		text_writer = writer.add_text_container()
+		s += printjson_out(json["data"], text_writer)
+		text_writer.finalize()
 	if post_space and output_data:
-		add_header_spacing()
+		writer.add_header_spacing()
 	return s
 
 
-func printjson_out(elems: Array, flowbox: ConsoleHFlow) -> String:
+func printjson_out(elems: Array, target_writer: ConsoleWriter) -> String:
 	var s := ""
 	for elem in elems:
 		var txt: String = elem["text"]
 		if txt.is_empty():
 			continue
-		var part: ConsoleLabel
 		match elem.get("type", "text"):
 			"hint_status":
 				var stat = elem["hint_status"] as NetworkHint.Status
 				var stat_name: String = NetworkHint.status_names.get(stat, "(unknown)")
 				var color: AP.RichColor = NetworkHint.status_colors.get(stat, AP.RichColor.RED)
 
-				part = make_text(txt, stat_name, AP.ComplexColor.as_rich(color))
+				target_writer.add_text(txt, stat_name, AP.ComplexColor.as_rich(color))
 			"player_name":
-				part = make_text(txt, "Arbitrary Player Name", AP.ComplexColor.as_special(AP.SpecialColor.ANY_PLAYER))
+				target_writer.add_text(txt, "Arbitrary Player Name", AP.ComplexColor.as_special(AP.SpecialColor.ANY_PLAYER))
 			"item_name":
-				part = make_text(txt, "Arbitrary Item Name", AP.ComplexColor.as_special(AP.SpecialColor.ITEM))
+				target_writer.add_text(txt, "Arbitrary Item Name", AP.ComplexColor.as_special(AP.SpecialColor.ITEM))
 			"location_name":
-				part = make_text(txt, "Arbitrary Location Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
+				target_writer.add_text(txt, "Arbitrary Location Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
 			"entrance_name":
-				part = make_text(txt, "Arbitrary Entrance Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
+				target_writer.add_text(txt, "Arbitrary Entrance Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
 			"player_id":
 				var plyr_id = int(txt)
-				part = Archipelago.conn.get_player(plyr_id).output()
+				target_writer.add_player(plyr_id)
 			"item_id":
 				var item_id = int(txt)
 				var plyr_id = int(elem["player"])
 				var data: DataCache = Archipelago.conn.get_gamedata_for_player(plyr_id)
 				var flags := int(elem["flags"])
-				part = make_item(item_id, flags, data)
+				target_writer.add_item(item_id, flags, data)
 			"location_id":
 				var loc_id = int(txt)
 				var plyr_id = int(elem["player"])
 				var data: DataCache = Archipelago.conn.get_gamedata_for_player(plyr_id)
-				part = make_location(loc_id, data)
+				target_writer.add_location(loc_id, data)
 			"text":
-				part = make_text(txt)
+				target_writer.add_text(txt)
 			"color":
-				part = make_text(txt)
 				var col_str: String = elem["color"]
 				if col_str.ends_with("_bg"): # no handling for bg colors, just convert to fg
 					col_str = col_str.substr(0,col_str.length()-3)
+				var col: String
 				match col_str:
 					"bold":
-						part.bold = true
+						target_writer.push_bold()
 					"underline":
-						pass #part.underline = true
+						target_writer.push_underline()
 					_:
-						part.color = AP.color_from_name(part, col_str, part.color)
-		s += part.text
-		flowbox.add_text_split(part)
+						col = col_str
+				target_writer.add_text(txt, "", AP.ComplexColor.as_plain_str(col))
+		s += target_writer.last_text
 	return s
 
 static func printjson_out_str(elems: Array) -> String:
@@ -365,24 +536,17 @@ static func printjson_out_str(elems: Array) -> String:
 		match elem.get("type", "text"):
 			"player_id":
 				var plyr_id = int(txt)
-				var label: ConsoleLabel = Archipelago.conn.get_player(plyr_id).output()
-				txt = label.text
-				label.queue_free()
+				txt = Archipelago.conn.get_player(plyr_id).name
 			"item_id":
 				var item_id = int(txt)
 				var plyr_id = int(elem["player"])
 				var data: DataCache = Archipelago.conn.get_gamedata_for_player(plyr_id)
-				var flags := int(elem["flags"])
-				var label: ConsoleLabel = make_item(item_id, flags, data)
-				txt = label.text
-				label.queue_free()
+				txt = data.get_item_name(item_id)
 			"location_id":
 				var loc_id = int(txt)
 				var plyr_id = int(elem["player"])
 				var data: DataCache = Archipelago.conn.get_gamedata_for_player(plyr_id)
-				var label: ConsoleLabel = make_location(loc_id, data)
-				txt = label.text
-				label.queue_free()
+				txt = data.get_loc_name(loc_id)
 		s += txt
 	return s
 
