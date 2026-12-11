@@ -1,4 +1,4 @@
-@tool extends BaseConsole
+@tool class_name RichTextConsole extends BaseConsole
 
 ## Number of lines to delete at a time
 @export var old_line_delete_chunk_size:int = 100:
