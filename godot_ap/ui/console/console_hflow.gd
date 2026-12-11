@@ -1,5 +1,7 @@
 class_name ConsoleHFlow extends HFlowContainer
 
+var last_text: String
+
 func _init() -> void:
 	add_theme_constant_override("&h_separation", 0)
 	add_theme_constant_override("&v_separation", 0)
@@ -12,6 +14,7 @@ func _notification(what):
 					child.handle_sizing(self)
 
 func add_text_split(main_label: ConsoleLabel) -> void:
+	last_text = main_label.text # Save label text before it frees
 	if not main_label.text.contains(" "):
 		add_child(main_label)
 		return

@@ -38,6 +38,11 @@ class ConsoleWriter:
 	## The text of the last label added.
 	var last_text: String:
 		get: return _get_last_label_text()
+	var bold: bool
+	var italic: bool
+	var underline: bool
+
+	signal node_added(node: Control)
 
 	func _add_to_target(node: Control) -> Control:
 		last_added = node
@@ -59,6 +64,7 @@ class ConsoleWriter:
 	## Print the node into the console.
 	func add(node: Control) -> ConsoleWriter:
 		_add_to_target(node)
+		node_added.emit(node)
 		return self
 
 	## Print nothing into the console, clearing context of previously added parts.
@@ -208,6 +214,39 @@ class ConsoleWriter:
 	func add_vbox_container() -> ConsoleWriter:
 		return add_container(VBoxContainer.new())
 
+	## Set to make bold text
+	func push_bold(val: bool = true, single: bool = true) -> ConsoleWriter:
+		bold = val
+		_connect_apply_fn(_apply_bold, val, single)
+		return self
+	## Overridible - Apply bold to node
+	func _apply_bold(node: Control) -> void:
+		if node is ConsoleLabel:
+			node.bold = true
+	## Set to make italic text
+	func push_italic(val: bool = true, single: bool = true) -> ConsoleWriter:
+		italic = val
+		_connect_apply_fn(_apply_italic, val, single)
+		return self
+	## Overridible - Apply italic to node
+	func _apply_italic(node: Control) -> void:
+		if node is ConsoleLabel:
+			node.italic = true
+	## Set to make underline text
+	func push_underline(val: bool = true, single: bool = true) -> ConsoleWriter:
+		underline = val
+		_connect_apply_fn(_apply_underline, val, single)
+		return self
+	## Overridible - Apply underline to node
+	func _apply_underline(_node: Control) -> void:
+		pass
+	
+	func _connect_apply_fn(fn: Callable, val: bool, single: bool) -> void:
+		if val:
+			node_added.connect(fn, CONNECT_REFERENCE_COUNTED | (CONNECT_ONE_SHOT if single else 0))
+		elif node_added.is_connected(fn):
+			node_added.disconnect(fn)
+
 	## Do extra steps when done building a text container. Override `_finalize` to control what is done here.
 	func finalize() -> ConsoleWriter:
 		_finalize()
@@ -215,6 +254,8 @@ class ConsoleWriter:
 
 	## Overridible - Get the text of the last part added.
 	func _get_last_label_text() -> String:
+		if target is ConsoleHFlow:
+			return target.last_text
 		if last_label:
 			return last_label.text
 		return ""
@@ -299,12 +340,10 @@ var is_max_scroll := false
 func _ready():
 	theme_changed.connect(queue_redraw)
 	if Engine.is_editor_hint():
-		add(ConsoleLabel.make_text("Test Font\n"))
-		add(ConsoleLabel.make_text("Bold Font\n")).bold = true
-		add(ConsoleLabel.make_text("Italic Font\n")).italic = true
-		var v: ConsoleLabel = add(ConsoleLabel.make_text("BoldItalic Font\n"))
-		v.bold = true
-		v.italic = true
+		writer.add_text("Test Font\n")
+		writer.push_bold().add_text("Bold Font\n")
+		writer.push_italic().add_text("Italic Font\n")
+		writer.push_bold().push_italic().add_text("BoldItalic Font\n")
 		return
 	if parts_cont:
 		parts_cont.child_entered_tree.connect(_on_new_message)
@@ -441,52 +480,51 @@ func printjson_out(elems: Array, target_writer: ConsoleWriter) -> String:
 		var txt: String = elem["text"]
 		if txt.is_empty():
 			continue
-		var part: ConsoleLabel
 		match elem.get("type", "text"):
 			"hint_status":
 				var stat = elem["hint_status"] as NetworkHint.Status
 				var stat_name: String = NetworkHint.status_names.get(stat, "(unknown)")
 				var color: AP.RichColor = NetworkHint.status_colors.get(stat, AP.RichColor.RED)
 
-				part = ConsoleLabel.make_text(txt, stat_name, AP.ComplexColor.as_rich(color))
+				target_writer.add_text(txt, stat_name, AP.ComplexColor.as_rich(color))
 			"player_name":
-				part = ConsoleLabel.make_text(txt, "Arbitrary Player Name", AP.ComplexColor.as_special(AP.SpecialColor.ANY_PLAYER))
+				target_writer.add_text(txt, "Arbitrary Player Name", AP.ComplexColor.as_special(AP.SpecialColor.ANY_PLAYER))
 			"item_name":
-				part = ConsoleLabel.make_text(txt, "Arbitrary Item Name", AP.ComplexColor.as_special(AP.SpecialColor.ITEM))
+				target_writer.add_text(txt, "Arbitrary Item Name", AP.ComplexColor.as_special(AP.SpecialColor.ITEM))
 			"location_name":
-				part = ConsoleLabel.make_text(txt, "Arbitrary Location Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
+				target_writer.add_text(txt, "Arbitrary Location Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
 			"entrance_name":
-				part = ConsoleLabel.make_text(txt, "Arbitrary Entrance Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
+				target_writer.add_text(txt, "Arbitrary Entrance Name", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
 			"player_id":
 				var plyr_id = int(txt)
-				part = Archipelago.conn.get_player(plyr_id).output()
+				target_writer.add_player(plyr_id)
 			"item_id":
 				var item_id = int(txt)
 				var plyr_id = int(elem["player"])
 				var data: DataCache = Archipelago.conn.get_gamedata_for_player(plyr_id)
 				var flags := int(elem["flags"])
-				part = ConsoleLabel.make_item(item_id, flags, data)
+				target_writer.add_item(item_id, flags, data)
 			"location_id":
 				var loc_id = int(txt)
 				var plyr_id = int(elem["player"])
 				var data: DataCache = Archipelago.conn.get_gamedata_for_player(plyr_id)
-				part = ConsoleLabel.make_location(loc_id, data)
+				target_writer.add_location(loc_id, data)
 			"text":
-				part = ConsoleLabel.make_text(txt)
+				target_writer.add_text(txt)
 			"color":
-				part = ConsoleLabel.make_text(txt)
 				var col_str: String = elem["color"]
 				if col_str.ends_with("_bg"): # no handling for bg colors, just convert to fg
 					col_str = col_str.substr(0,col_str.length()-3)
+				var col: String
 				match col_str:
 					"bold":
-						part.bold = true
+						target_writer.push_bold()
 					"underline":
-						pass #part.underline = true
+						target_writer.push_underline()
 					_:
-						part.color_override = col_str
-		s += part.text
-		target_writer.add(part)
+						col = col_str
+				target_writer.add_text(txt, "", AP.ComplexColor.as_plain_str(col))
+		s += target_writer.last_text
 	return s
 
 static func printjson_out_str(elems: Array) -> String:
