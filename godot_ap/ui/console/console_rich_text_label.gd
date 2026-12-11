@@ -1,6 +1,15 @@
 class_name ConsoleRichTextLabel extends RichTextLabel
 
 var lines:Array[Line] = []
+var columns:int = 0:
+	set(val):
+		columns = val
+		if val > 1:
+			threaded = true
+var is_table: bool:
+	get:
+		return columns > 1
+			
 
 static var _scene: PackedScene = null:
 	get():
@@ -86,7 +95,11 @@ func get_or_make_last_line() -> Line:
 
 ## Connect signals for created lines
 func connect_line_signals(line: Line) -> Line:
-	line.removal_requested.connect(_on_line_removal_requested.bind(line), CONNECT_ONE_SHOT)
+	if is_table:
+		# Remove tables in their entirety
+		line.removal_requested.connect(queue_free)
+	else:
+		line.removal_requested.connect(_on_line_removal_requested.bind(line), CONNECT_ONE_SHOT)
 	return line
 
 ## Remove a line and then queue a render or queue free if empty
@@ -151,6 +164,12 @@ func queue_render() -> void:
 ## Render this console label with its bbcode
 func _do_render(is_refresh: bool = false) -> void:
 	_render_is_queued = false
+	if is_table:
+		_render_table(is_refresh)
+	else:
+		_render_lines(is_refresh)
+
+func _render_lines(is_refresh: bool = false) -> void:
 	var force_render_lines := is_refresh
 	if is_refresh:
 		text = ""
@@ -161,19 +180,32 @@ func _do_render(is_refresh: bool = false) -> void:
 		if force_render_lines:
 			line.set_paragraph(0 if line == lines.front() else get_paragraph_count())
 			push_paragraph(HORIZONTAL_ALIGNMENT_LEFT)
-			for part in line.parts:
-				var pop_fns: Array[Callable] = []
-				if part.color != AP.ComplexColor.NIL:
-					push_color(part.calculate_color(self))
-					pop_fns.append(pop)
-				if part.tooltip:
-					push_hint(part.tooltip)
-					pop_fns.append(pop)
-				add_text(part.text)
-				while pop_fns.size():
-					pop_fns.pop_back().call()
+			_render_line(line)
 			pop() # End paragraph
-			line.needs_render = false
+
+func _render_table(_is_refresh: bool = false) -> void:
+	# Tables get rendered in their entirety
+	text = ""
+	push_table(columns)
+	for line in lines:
+		push_cell()
+		_render_line(line)
+		pop() # End cell
+	pop() # End table
+
+func _render_line(line: Line) -> void:
+	for part in line.parts:
+		var pop_fns: Array[Callable] = []
+		if part.color != AP.ComplexColor.NIL:
+			push_color(part.calculate_color(self))
+			pop_fns.append(pop)
+		if part.tooltip:
+			push_hint(part.tooltip)
+			pop_fns.append(pop)
+		add_text(part.text)
+		while pop_fns.size():
+			pop_fns.pop_back().call()
+	line.needs_render = false
 
 ## Do a full re-render
 func refresh() -> void:
