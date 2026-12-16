@@ -777,22 +777,25 @@ func _handle_command(json: Dictionary) -> void:
 			
 		"Bounced":
 			conn.bounce.emit(json)
-			var tags: Array = json.get("tags", [])
-			if tags.has(get_deathlink_tag()):
-				var tstamp: float = json["data"].get("time", 0.0)
-				if absf(tstamp - last_sent_deathlink_time) < 0.5:
-					return # Skip deaths from self
-				var source: String = json["data"].get("source", "")
-				var cause: String = json["data"].get("cause", "")
-				conn.deathlink.emit(source, cause, json)
-			if tags.has(get_traplink_tag()):
-				var tstamp: float = json["data"].get("time", 0.0)
-				if absf(tstamp - last_sent_traplink_time) < 0.5:
-					return # Skip traps from self
-				var source: String = json["data"].get("source", "")
-				var trap_name: String = json["data"].get("trap_name", "")
-				trap_name = TRAP_LINK_ALIASES.get(trap_name, trap_name)
-				conn.traplink.emit(source, trap_name, json)
+			var tags: Variant = json.get("tags", [])
+			if tags is Array:
+				if tags.has(get_deathlink_tag()):
+					var tstamp: Variant = json["data"].get("time", 0.0)
+					if tstamp is float or tstamp is int:
+						if absf(float(tstamp) - last_sent_deathlink_time) < 0.5:
+							return # Skip deaths from self
+					var source: String = json["data"]["source"] if json["data"].get("source") is String else ""
+					var cause: String = json["data"]["cause"] if json["data"].get("cause") is String else ""
+					conn.deathlink.emit(source, cause, json)
+				if tags.has(get_traplink_tag()):
+					var tstamp: Variant = json["data"].get("time", 0.0)
+					if tstamp is float or tstamp is int:
+						if absf(float(tstamp) - last_sent_traplink_time) < 0.5:
+							return # Skip traps from self
+					var source: String = json["data"]["source"] if json["data"].get("source") is String else ""
+					var trap_name: String = json["data"]["trap_name"] if json["data"].get("trap_name") is String else ""
+					trap_name = TRAP_LINK_ALIASES.get(trap_name, trap_name)
+					conn.traplink.emit(source, trap_name, json)
 				
 		"LocationInfo":
 			conn._on_locinfo(json)
