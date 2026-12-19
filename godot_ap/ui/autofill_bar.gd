@@ -22,11 +22,10 @@ func get_strings() -> Array[String]:
 func _draw():
 	var font := get_font()
 	var font_size := get_font_size()
-	var by := position.y+size.y
 	var fh := font.get_height(font_size)
 	var lh := fh + 2*(VMARGIN+VPADDING)
 	var sz = Vector2(size.x,strings.size() * lh)
-	position.y = by-sz.y
+	position.y = -sz.y
 	var y = sz.y-(VMARGIN+VPADDING)-fh
 	draw_rect(Rect2(Vector2.ZERO,size), get_bg_color())
 	_hitboxes.clear()

@@ -37,9 +37,9 @@ func refresh_hidden() -> void:
 func _ready() -> void:
 	refresh_hidden()
 	typing_bar.grab_focus()
-	get_window().gui_embed_subwindows = true
 
 	if Engine.is_editor_hint(): return
+	get_window().gui_embed_subwindows = true
 
 	var right_bar_ws: Array[float] = []
 	var register_bar_w: Callable = func(n):

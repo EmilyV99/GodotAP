@@ -548,11 +548,21 @@ func _poll() -> void:
 				WebSocketPeer.STATE_CLOSED: # Start a new connection
 					var err: Error = _socket.connect_to_url(get_url())
 					if err:
-						AP.log("Connection to '%s' failed! Retrying (%d)" % \
-								[get_url(), _connect_attempts])
-						_wss = not _wss
-						if _wss:
-							_connect_attempts += 1
+						if _connect_attempts >= 50:
+							status = APStatus.DISCONNECTING
+							AP.log("Connection to '%s' failed too much! Giving up!" % get_url())
+							if output_console and _connecting_part:
+								_connecting_part.text = "Connection Failed!"
+								_connecting_part.tooltip_text += "\nFailed connecting too many " + \
+										"times. Check your connection details, " + \
+										"or '/reconnect' to try again."
+								_connecting_part = null
+						else:
+							AP.log("Connection to '%s' failed! Retrying (%d)" % \
+									[get_url(), _connect_attempts])
+							_wss = not _wss
+							if _wss:
+								_connect_attempts += 1
 					elif output_console and not _connecting_part:
 						_connecting_part = output_console.add(
 								BaseConsole.make_text("Connecting...",
