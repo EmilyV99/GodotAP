@@ -9,7 +9,7 @@ func _notification(what):
 		NOTIFICATION_SORT_CHILDREN:
 			for child in get_children():
 				if child.has_method("handle_sizing"):
-					child.handle_sizing(self)
+					child.handle_sizing.call_deferred(self)
 
 func add_text_split(main_label: ConsoleLabel) -> void:
 	if not main_label.text.contains(" "):
