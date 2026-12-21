@@ -169,8 +169,8 @@ func setup_basic_commands() -> void:
 	
 	register_command(ConsoleCommand.new("/clr_hist")
 		.add_help("", "Clears the command history")
-		.set_call(func(mgr: CommandManager, _cmd: ConsoleCommand, _msg: String):
-			mgr.console.window.typing_bar.history_clear()))
+		.set_call(func(_mgr: CommandManager, _cmd: ConsoleCommand, _msg: String):
+			Archipelago.output_console_container.typing_bar.history_clear()))
 
 
 ## Set up the [ConsoleCommand]s that will only be available when debug mode is enabled.
