@@ -1,6 +1,6 @@
 class_name ConsoleRichTextLabel extends RichTextLabel
 
-var lines:Array[Line] = []
+var lines:Array[ConsoleRichTextLabelLine] = []
 var columns:int = 0:
 	set(val):
 		columns = val
@@ -39,57 +39,57 @@ static func make() -> ConsoleRichTextLabel:
 	return _scene.instantiate() as ConsoleRichTextLabel
 
 ## Add a part to last line (creating it if needed) and then queue render
-func add(part: Part) -> Part:
+func add(part: ConsoleRichTextLabelPart) -> ConsoleRichTextLabelPart:
 	get_or_make_last_line().add_part(part)
 	queue_render()
 	return part
 
 ## Create and add a text part
-func add_part(txt: String, ttip := "", col := AP.ComplexColor.NIL) -> Part:
-	return add(Part.make_text(txt, ttip, col))
+func add_part(txt: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleRichTextLabelPart:
+	return add(ConsoleRichTextLabelPart.make_text(txt, ttip, col))
 
 ## Make a player part to add later
-static func make_player(id: int) -> Part:
+static func make_player(id: int) -> ConsoleRichTextLabelPart:
 	var player: NetworkPlayer = Archipelago.conn.get_player(id)
 	var ttip = "Game: %s" % Archipelago.conn.get_slot(id).game
 	if not player.alias.is_empty():
 		ttip += "\nSlot: %s" % player.name
 	var color := (AP.SpecialColor.OWN_PLAYER if id == Archipelago.conn.player_id else
 		AP.SpecialColor.ANY_PLAYER)
-	return Part.make_text(player.name, ttip, AP.ComplexColor.as_special(color))
+	return ConsoleRichTextLabelPart.make_text(player.name, ttip, AP.ComplexColor.as_special(color))
 
 ## Create and add a player part
-func add_player(id: int) -> Part:
+func add_player(id: int) -> ConsoleRichTextLabelPart:
 	return add(make_player(id))
 
 ## Create a location part to add later
-static func make_location(id: int, data: DataCache) -> Part:
-	return Part.make_text(data.get_loc_name(id), "", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
+static func make_location(id: int, data: DataCache) -> ConsoleRichTextLabelPart:
+	return ConsoleRichTextLabelPart.make_text(data.get_loc_name(id), "", AP.ComplexColor.as_special(AP.SpecialColor.LOCATION))
 
 ## Create an item part to add later
-static func make_item(id: int, flags: int, data: DataCache) -> Part:
+static func make_item(id: int, flags: int, data: DataCache) -> ConsoleRichTextLabelPart:
 	var ttip = "Type: %s" % AP.get_item_classification(flags)
 	var color := AP.ComplexColor.as_special(AP.get_item_class_color(flags))
-	return Part.make_text(data.get_item_name(id), ttip, color)
+	return ConsoleRichTextLabelPart.make_text(data.get_item_name(id), ttip, color)
 
 ## Add a new line
-func add_line() -> Line:
-	var line := connect_line_signals(Line.new())
+func add_line() -> ConsoleRichTextLabelLine:
+	var line := connect_line_signals(ConsoleRichTextLabelLine.new())
 	lines.append(line)
 	return line
 
 ## Add a line before the last
-func add_line_before_last() -> Line:
+func add_line_before_last() -> ConsoleRichTextLabelLine:
 	if not lines.size():
 		return add_line()
-	var line := connect_line_signals(Line.new())
+	var line := connect_line_signals(ConsoleRichTextLabelLine.new())
 
 	lines.insert(lines.size() - 1, line)
 	return line
 
 ## Delete empty lines from the end
 func trim_lines() -> void:
-	var lines_to_delete: Array[Line] = []
+	var lines_to_delete: Array[ConsoleRichTextLabelLine] = []
 	for i: int in range(lines.size() -1, -1, -1):
 		if lines[i].parts.is_empty():
 			lines_to_delete.append(lines[i])
@@ -100,13 +100,13 @@ func trim_lines() -> void:
 		line.delete()
 
 ## Get the last line, creating it automatically if it doesn't exist
-func get_or_make_last_line() -> Line:
+func get_or_make_last_line() -> ConsoleRichTextLabelLine:
 	if not lines.size():
 		return add_line()
-	return lines.back() as Line
+	return lines.back() as ConsoleRichTextLabelLine
 
 ## Connect signals for created lines
-func connect_line_signals(line: Line) -> Line:
+func connect_line_signals(line: ConsoleRichTextLabelLine) -> ConsoleRichTextLabelLine:
 	if is_table:
 		# Remove tables in their entirety
 		line.removal_requested.connect(queue_free)
@@ -115,8 +115,8 @@ func connect_line_signals(line: Line) -> Line:
 	return line
 
 ## Remove a line and then queue a render or queue free if empty
-func _on_line_removal_requested(line_to_remove: Line) -> void:
-	var found_line: Line = null
+func _on_line_removal_requested(line_to_remove: ConsoleRichTextLabelLine) -> void:
+	var found_line: ConsoleRichTextLabelLine = null
 	var paragraph_offset: int = 0
 	for i: int in range(lines.size()):
 		var line := lines[i]
@@ -138,7 +138,7 @@ func _on_line_removal_requested(line_to_remove: Line) -> void:
 ## Remove number of oldest lines
 func remove_oldest_line(num: int = 1) -> void:
 	if lines.size() and num > 0:
-		var lines_to_delete: Array[Line] = lines.duplicate()
+		var lines_to_delete: Array[ConsoleRichTextLabelLine] = lines.duplicate()
 		if num < lines.size():
 			lines_to_delete.resize(min(num, lines.size()))
 		for line in lines_to_delete:
@@ -214,7 +214,7 @@ func _render_table(_is_refresh: bool = false) -> void:
 		pop() # End cell
 	pop() # End table
 
-func _render_line(line: Line) -> void:
+func _render_line(line: ConsoleRichTextLabelLine) -> void:
 	for part in line.parts:
 		var pop_fns: Array[Callable] = []
 		if part.color != AP.ComplexColor.NIL:
@@ -244,14 +244,14 @@ func _do_reset_size() -> void:
 	_reset_size_is_queued = false
 	reset_size()
 
-class Part:
+class ConsoleRichTextLabelPart:
 	var text: String
 	var tooltip: String
 	var color: AP.ComplexColor = AP.ComplexColor.NIL
 
 	## Create a text part
-	static func make_text(txt: String, ttip := "", col := AP.ComplexColor.NIL) -> Part:
-		var part := Part.new()
+	static func make_text(txt: String, ttip := "", col := AP.ComplexColor.NIL) -> ConsoleRichTextLabelPart:
+		var part := ConsoleRichTextLabelPart.new()
 		part.text = txt
 		part.tooltip = ttip
 		part.color = col
@@ -260,22 +260,22 @@ class Part:
 	func calculate_color(node: Control) -> Color:
 		return color.calculate(node)
 		
-class Line:
+class ConsoleRichTextLabelLine:
 	## Signal to be called when line should be removed
 	signal removal_requested()
 	## Does this and subsequent lines need to be re-rendered?
 	var needs_render: bool = true
-	var parts: Array[Part] = []
+	var parts: Array[ConsoleRichTextLabelPart] = []
 	## The paragraph index of line
 	var paragraph: int = 0
 
 	## Add a part to this line
-	func add_part(part: Part) -> void:
+	func add_part(part: ConsoleRichTextLabelPart) -> void:
 		parts.append(part)
 		needs_render = true
 
 	## Set the paragraph index of line
-	func set_paragraph(index: int) -> Line:
+	func set_paragraph(index: int) -> ConsoleRichTextLabelLine:
 		paragraph = index
 		return self
 
