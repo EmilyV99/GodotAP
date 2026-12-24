@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3 uid="uid://bwamxuo3s7c8n"]
 
-[ext_resource type="Script" uid="uid://bt05nk6su6m5r" path="res://godot_ap/ui/console/base_console.gd" id="1_ee8mw"]
+[ext_resource type="Script" uid="uid://clto4u45y5qq0" path="res://godot_ap/ui/console/rich_text_console.gd" id="1_barp2"]
 
 [node name="Console" type="Control" node_paths=PackedStringArray("scroll_cont", "parts_cont")]
 custom_minimum_size = Vector2(150, 150)
@@ -11,7 +11,7 @@ focus_next = NodePath("../../../../TypingBar")
 focus_previous = NodePath("../../../../TypingBar")
 focus_mode = 2
 mouse_filter = 1
-script = ExtResource("1_ee8mw")
+script = ExtResource("1_barp2")
 scroll_cont = NodePath("PanelContainer/ScrollContainer")
 parts_cont = NodePath("PanelContainer/ScrollContainer/PartsContainer")
 spacing = 4

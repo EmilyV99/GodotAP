@@ -177,11 +177,11 @@ func _ready():
 	Archipelago.connected.connect(func(conn: ConnectionInfo, _j: Dictionary):
 		conn.set_hint_notify(self.load_hints))
 	Archipelago.disconnected.connect(reset_hints_to_empty)
-	headings.append(BaseConsole.make_c_text("Receiving Player"))
-	headings.append(BaseConsole.make_c_text("Item"))
-	headings.append(BaseConsole.make_c_text("Finding Player"))
-	headings.append(BaseConsole.make_c_text("Location"))
-	headings.append(BaseConsole.make_c_text("Status ↓"))
+	headings.append(ConsoleLabel.make_c_text("Receiving Player"))
+	headings.append(ConsoleLabel.make_c_text("Item"))
+	headings.append(ConsoleLabel.make_c_text("Finding Player"))
+	headings.append(ConsoleLabel.make_c_text("Location"))
+	headings.append(ConsoleLabel.make_c_text("Status ↓"))
 	for q in headings.size():
 		headings[q].clicked.connect(sort_click.bind(q))
 	hint_container = GridContainer.new()
@@ -221,10 +221,10 @@ func refresh_hints():
 		if filter_allow(hint):
 			var data: DataCache = Archipelago.conn.get_gamedata_for_player(hint.item.src_player_id)
 
-			var dest := BaseConsole.make_player(hint.item.dest_player_id).centered()
+			var dest := ConsoleLabel.make_player(hint.item.dest_player_id).centered()
 			var itm := hint.item.output().centered()
-			var src := BaseConsole.make_player(hint.item.src_player_id).centered()
-			var loc := BaseConsole.make_location(hint.item.loc_id, data).centered()
+			var src := ConsoleLabel.make_player(hint.item.src_player_id).centered()
+			var loc := ConsoleLabel.make_location(hint.item.loc_id, data).centered()
 			var status := hint.make_status().centered()
 			if hint.item.dest_player_id == Archipelago.conn.player_id:
 				if hint.status not in [NetworkHint.Status.FOUND,NetworkHint.Status.NOT_FOUND]:

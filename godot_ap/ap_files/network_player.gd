@@ -50,4 +50,4 @@ func _to_string():
 
 ## Create a label to display on a console.
 func output() -> ConsoleLabel:
-	return BaseConsole.make_player(slot)
+	return ConsoleLabel.make_player(slot)
